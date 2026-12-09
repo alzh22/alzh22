@@ -23,6 +23,8 @@ button, select, input { font: inherit; color: inherit; }
 .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .logo { width: 34px; height: 34px; fill: var(--blue-2); flex: none; }
 h1 { margin: 0; font-size: clamp(16px, 2.2vw, 28px); letter-spacing: .06em; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-r { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.top-r a.btn { text-decoration: none; }
 .mode-badge { background: var(--blue); color: #fff; border-radius: 8px; padding: 10px 16px; font-weight: 700; letter-spacing: .05em; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
 .mode-badge::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
 .mode-badge.paper { background: #0f766e; }

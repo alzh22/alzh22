@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>إعداد المفاتيح</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>
+    body { font-family: system-ui, 'Segoe UI', Tahoma, sans-serif; }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 24px 16px 60px; }
+    h1 { font-size: 26px; letter-spacing: 0; white-space: normal; }
+    .step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-top: 16px; }
+    .step h2 { margin: 0 0 6px; font-size: 18px; }
+    .step p, .step li { color: var(--muted); line-height: 1.7; }
+    .step a { color: #9cc3ff; }
+    label { display: block; margin-top: 12px; font-weight: 600; }
+    input { width: 100%; margin-top: 6px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px; padding: 10px 12px; font-family: var(--mono); direction: ltr; text-align: left; }
+    .saved { color: var(--green); font-size: 12px; font-weight: 400; margin-inline-start: 8px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+    .row .btn { flex: 1 1 160px; padding: 12px; font-size: 16px; }
+    .res { margin-top: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); }
+    .res.ok { border-color: var(--green); color: #b8f5cf; }
+    .res.bad { border-color: var(--red); color: #ffb3b3; }
+    .note { font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🔑 إعداد المفاتيح</h1>
+    <p class="note">المفاتيح تُحفظ على جهازك فقط (في ملف <code>.env</code>) ولا تُرسل لأي مكان غير Polygon وAlpaca. هذه الصفحة تعمل من جهازك فقط.
+      <a href="/">← رجوع للماسح</a></p>
+
+    <div class="step">
+      <h2>1) مفتاح بيانات السوق — Polygon.io <span class="saved" id="polySaved"></span></h2>
+      <ol>
+        <li>سجّل في <a href="https://polygon.io" target="_blank" rel="noopener noreferrer">polygon.io</a> واختر خطة أسهم فيها <b>Real-time</b> و<b>Quotes</b>.</li>
+        <li>من لوحة التحكم افتح <b>API Keys</b> وانسخ المفتاح.</li>
+      </ol>
+      <label>Polygon API Key<input id="polygonKey" autocomplete="off" spellcheck="false" placeholder="الصق المفتاح هنا" /></label>
+    </div>
+
+    <div class="step">
+      <h2>2) مفاتيح الوسيط — Alpaca (حساب Paper) <span class="saved" id="alpSaved"></span></h2>
+      <ol>
+        <li>سجّل في <a href="https://alpaca.markets" target="_blank" rel="noopener noreferrer">alpaca.markets</a>.</li>
+        <li>تأكد أنك في <b>Paper Trading</b> (أعلى يسار لوحة التحكم).</li>
+        <li>من صندوق <b>API Keys</b> اضغط <b>Generate New Keys</b> وانسخ المفتاحين فوراً (السري يظهر مرة واحدة).</li>
+      </ol>
+      <label>API Key ID<input id="alpacaKey" autocomplete="off" spellcheck="false" placeholder="PK..." /></label>
+      <label>Secret Key<input id="alpacaSecret" type="password" autocomplete="off" spellcheck="false" /></label>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="testBtn">🧪 اختبار الاتصال</button>
+      <button class="btn primary" id="saveBtn">💾 حفظ وتشغيل</button>
+    </div>
+    <div id="out"></div>
+    <p class="note">الحقل الفارغ يعني: احتفظ بالمفتاح المحفوظ سابقاً. التداول بأموال حقيقية <b>لا يُفعَّل من هنا</b> عمداً — يبقى حساب Paper حتى تغيّره بنفسك في ملف <code>.env</code>.</p>
+  </div>
+
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const body = () => ({ polygonKey: $('#polygonKey').value, alpacaKey: $('#alpacaKey').value, alpacaSecret: $('#alpacaSecret').value });
+    async function api(path, data) {
+      const res = await fetch(path, data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {});
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+      return j;
+    }
+    const box = (r, title) => `<div class="res ${r.ok ? 'ok' : 'bad'}">${r.ok ? '✅' : '⚠️'} <b>${title}:</b> ${esc(r.message)}</div>`;
+    let launcher = false;
+
+    async function load() {
+      try {
+        const s = await api('/api/setup');
+        launcher = s.launcher;
+        $('#polySaved').textContent = s.polygonKey ? `محفوظ ${s.polygonKey}` : '';
+        $('#alpSaved').textContent = s.alpacaKey ? `محفوظ ${s.alpacaKey}` : '';
+      } catch (e) {
+        $('#out').innerHTML = `<div class="res bad">${esc(e.message)}</div>`;
+      }
+    }
+
+    $('#testBtn').onclick = async () => {
+      $('#out').innerHTML = '<div class="res">⏳ جاري الاختبار…</div>';
+      try {
+        const r = await api('/api/setup/test', body());
+        $('#out').innerHTML = box(r.polygon, 'Polygon') + box(r.alpaca, 'Alpaca');
+      } catch (e) {
+        $('#out').innerHTML = `<div class="res bad">${esc(e.message)}</div>`;
+      }
+    };
+
+    $('#saveBtn').onclick = async () => {
+      try {
+        const r = await api('/api/setup/save', body());
+        if (r.restarting) {
+          $('#out').innerHTML = '<div class="res ok">✅ تم الحفظ. يُعاد تشغيل التطبيق بالمفاتيح الجديدة…</div>';
+          const wait = async () => {
+            try { await api('/api/status'); location.href = '/'; } catch { setTimeout(wait, 1000); }
+          };
+          setTimeout(wait, 1500);
+        } else {
+          $('#out').innerHTML = '<div class="res ok">✅ تم الحفظ. أغلق نافذة التطبيق السوداء وشغّله من جديد لتفعيل المفاتيح.</div>';
+        }
+        ['#polygonKey', '#alpacaKey', '#alpacaSecret'].forEach((s) => ($(s).value = ''));
+        load();
+      } catch (e) {
+        $('#out').innerHTML = `<div class="res bad">${esc(e.message)}</div>`;
+      }
+    };
+    load();
+  </script>
+</body>
+</html>

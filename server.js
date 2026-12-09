@@ -11,6 +11,7 @@ import { DemoBroker } from './src/brokers/demo.js';
 import { AlpacaBroker } from './src/brokers/alpaca.js';
 import { ExitManager } from './src/exits.js';
 import { sessionOf } from './src/time.js';
+import { setupStatus, cleanSetup, writeEnv, testPolygon, testAlpaca } from './src/setup.js';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 if (!LOOPBACK.has(config.host) && !config.password) {
@@ -74,6 +75,27 @@ function sizePosition(plan, s) {
 
 // ---------- routes ----------
 const routes = {
+  'GET /api/setup': async (req) => {
+    localOnly(req);
+    return { ...setupStatus(), launcher: !!process.env.SCANNER_LAUNCHER };
+  },
+  'POST /api/setup/test': async (req, _url, body) => {
+    localOnly(req);
+    const e = cleanSetup(body);
+    const [polygon, alpaca] = await Promise.all([
+      testPolygon(e.POLYGON_API_KEY),
+      testAlpaca(e.ALPACA_KEY_ID, e.ALPACA_SECRET_KEY),
+    ]);
+    return { polygon, alpaca };
+  },
+  'POST /api/setup/save': async (req, _url, body) => {
+    localOnly(req);
+    writeEnv(cleanSetup(body));
+    const restarting = !!process.env.SCANNER_LAUNCHER;
+    if (restarting) setTimeout(() => process.exit(75), 300); // launcher restarts the app with the new keys
+    return { saved: true, restarting };
+  },
+
   'GET /api/status': async () => ({
     provider: provider.name,
     demoData: provider.isDemo,
@@ -160,6 +182,12 @@ const routes = {
 
   'POST /api/cancel': async (_req, _url, body) => broker.cancelOrder(String(body.id || '')),
 };
+
+/** Key setup is only allowed from this computer, never over the network. */
+function localOnly(req) {
+  const ip = req.socket.remoteAddress || '';
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) throw new HttpError(403, 'صفحة الإعداد تعمل من هذا الجهاز فقط');
+}
 
 /** Build the buy ticket. Throws unless every gate check passes on fresh data. */
 async function orderTicket(sym, fresh = false) {
