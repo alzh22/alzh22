@@ -1,6 +1,7 @@
 // Simulated premarket tape so you can learn the screen without API keys.
 // Outside real premarket hours a virtual clock runs from 08:40 ET and loops every 50 minutes.
 import { etDateStr, etParts, etToMs, sessionOf, sessionTimes } from '../time.js';
+import { quality } from '../quality.js';
 
 const MIN = 60_000;
 
@@ -128,6 +129,10 @@ export class DemoProvider {
     const mins = (Math.min(now, open) - pmStart) / MIN;
     const r = rng(hash(`${u.s}|hist`));
     return Array.from({ length: 5 }, () => u.base * 1.1 * mins * (0.5 + r() * 0.9));
+  }
+
+  dataQuality() {
+    return quality('simulated', { source: 'demo', feed: 'simulated', reason: 'Simulated prices — not market data.' });
   }
 
   async getNews(sym) {

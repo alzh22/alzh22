@@ -40,8 +40,8 @@ cp .env.example .env
 
 | المتغير | القيمة |
 |---|---|
-| `DATA_PROVIDER` | `polygon` (بيانات حقيقية من Polygon.io / Massive) |
-| `POLYGON_API_KEY` | مفتاحك |
+| `DATA_PROVIDER` | `alpaca` أو `polygon` أو `ibkr` أو `demo` (انظر «مصادر البيانات» أدناه) |
+| `POLYGON_API_KEY` | مفتاح Massive (Polygon) — حتى الخطة المجانية مفيدة لمعرفة نوع السهم (CS/ETF) |
 | `BROKER` | `alpaca` |
 | `ALPACA_KEY_ID` / `ALPACA_SECRET_KEY` | مفاتيح حساب **Paper** من Alpaca |
 | `ALPACA_LIVE` | اتركه `false` حتى تتأكد تماماً |
@@ -53,6 +53,43 @@ npm start
 **مهم عن البيانات:** للحصول على بيانات لحظية قبل الافتتاح وأسعار العرض والطلب (Bid/Ask) تحتاج خطة Polygon
 تشمل بيانات الأسهم اللحظية والـ Quotes. في الخطط المتأخرة ستتأخر البيانات 15 دقيقة، وسيبقى عمود السبريد
 `N/A`، وبالتالي لن ينجح شرط السبريد أبداً. هذا مقصود: البيانات الناقصة لا تُعتبر نجاحاً.
+
+## مصادر البيانات (منفصلة عن وسيط التنفيذ)
+
+مصدر البيانات يُختار من ⚙️ **Settings ← Market data source** (يتبدّل فوراً بدون إعادة تشغيل) أو من صفحة 🔑.
+أوامر الشراء والبيع اليدوية والآلية تذهب دائماً إلى الوسيط (`BROKER`، أي Alpaca Paper) مهما كان المصدر.
+
+| المصدر | ماذا يحتاج | متى يُفتح الشراء |
+|---|---|---|
+| **Alpaca** | مفتاحا Alpaca نفسيهما. `ALPACA_DATA_FEED`: `auto` (افتراضي) / `sip` / `iex` / `delayed_sip` | فقط مع **SIP لحظي** (خطة Algo Trader Plus). الخطة المجانية = IEX فقط (≈2% من الحجم، لا صفقات قبل 08:00 ص، بدون NBBO) ← عرض فقط. `delayed_sip` = كل البورصات لكن متأخرة 15 دقيقة ← عرض فقط |
+| **Massive (Polygon)** | `POLYGON_API_KEY` | فقط مع خطة لحظية فيها Quotes (Advanced). الخطط المتأخرة تُكتشف تلقائياً وتُقفل |
+| **Interactive Brokers** | TWS أو IB Gateway مفتوح ومسجّل الدخول، مع **Enable ActiveX and Socket Clients** (يُنصح بـ Read-Only API). `IBKR_HOST` / `IBKR_PORT` (0 = يجرّب 7497 و7496 و4002 و4001) / `IBKR_CLIENT_ID` | فقط مع بيانات لحظية **مجمّعة**: اشتراكات NYSE (Network A) وNYSE American/Arca (Network B) وNASDAQ (Network C) Level 1. التطبيق يتحقق تلقائياً ويرفض البيانات المتأخرة والبيانات المجانية غير المجمّعة (Cboe One/IEX) |
+| **Demo** | لا شيء | بيانات محاكاة للتعلم (كما كانت) |
+
+**قفل البيانات:** كل مصدر يعلن جودة بياناته (REAL-TIME / PARTIAL / DELAYED / VERIFYING / NO DATA). إذا لم تكن
+البيانات لحظية ومجمّعة: لا يتأهل أي سهم (تبقى الفحوص السبعة كما هي، ويظهر `DATA LOCK` في الحالة)، ويرفض الخادم
+تذكرة الشراء، ويتوقف الخروج الآلي مؤقتاً مع تنبيه، ولا يُسعَّر بيع خارج الساعات الرسمية من بيانات متأخرة.
+الشارة أعلى الشاشة تصبح برتقالية وتكتب السبب.
+
+نوع السهم (CS/ETF) والبورصة لمصدري Alpaca وIBKR يُجلبان من Massive (Polygon) المجاني في الخلفية (5 طلبات/دقيقة)
+ويُحفظان محلياً؛ إلى أن يُعرف النوع يبقى شرط ETF «PENDING» ولا يتأهل السهم.
+
+**ملاحظات IBKR (مُختبرة على TWS حقيقي، 2026-12-09):** يعمل مع حساب Live أو Paper، والتطبيق يقرأ البيانات فقط ولا
+يرسل أي أمر إلى IBKR. بدون اشتراك يرسل TWS بيانات متأخرة 15 دقيقة (تحذير 2186) فيبقى الشراء مقفلاً. ماسح
+`TOP_PERC_GAIN` يلتقط الصاعدين قبل الافتتاح. الحجم التاريخي في IBKR يستبعد بعض الصفقات (odd lots وغيرها)، فجاء أقل من
+SIP بنسبة 5–30% قبل الافتتاح. لذلك يكون شرط حجم ما قبل الافتتاح أشد قليلاً مع IBKR، ويُحسب RVOL من المصدر نفسه لليوم
+وللأيام السابقة. التحقق من أن البيانات مجمّعة يقارن الحجم اللحظي بالحجم التاريخي ليوم IBKR كاملاً (من 20:00 مساء
+اليوم السابق). النسبة المقيسة على بيانات حقيقية مجمّعة: 1.17–1.64، ويُقبل النطاق 0.75–3. أما بيانات Cboe One/IEX المجانية فيُتوقع
+أن تكون نحو 0.1–0.3 حسب حصة هذه البورصات من التداول، وهذا تقدير لم يُقس. كل ما دون 0.5 يُعامل كبيانات غير مجمّعة.
+
+**اختبار IBKR داخل التطبيق (2026-12-09، على بيانات متأخرة لعدم وجود اشتراك):** يعيد ماسح `TOP_PERC_GAIN` خمسين سهمًا
+خلال 3 ثوانٍ تقريبًا، ويحدّث IBKR قائمته كل 30 ثانية تقريبًا. أما أسعار الأسهم الظاهرة وحجمها فتتحدث باستمرار. يحسب IBKR جلسة
+الليل (20:00–04:00) يومًا ضمن طلب «N D»، لذلك يطلب التطبيق يومًا إضافيًا ليحصل على خمسة أيام سابقة كاملة لـRVOL. وعلى
+الأسهم نفسها جاء السعر ونسبة التغير والسبريد شبه مطابقة لبيانات SIP، وRVOL ضمن 12% منها. يُقفل الشراء ويظهر السبب في حالتين:
+انقطاع TWS عن خوادم IBKR (2110/1100، ومنه نافذة «Existing session detected» عند الدخول باسم المستخدم نفسه من الموقع أو
+الجوال)، وانقطاع مزرعة بيانات الأسهم الأمريكية (usfarm/ushmds). وإذا عاد الاتصال مع فقدان البيانات (1101) يعيد التطبيق طلب
+كل الاشتراكات ولا يعرض الأسعار القديمة على أنها لحظية. حساب Paper لا يتلقى البيانات اللحظية إلا إذا فُعّلت مشاركة اشتراكات
+الحساب الحقيقي معه من إعدادات الحساب.
 
 ## الشاشة
 
@@ -122,19 +159,26 @@ npm test
 
 ## English summary
 
-Personal, dependency-free Node app (Node ≥ 20.12). It runs a fast premarket scan (demo data or Polygon.io),
+Personal, dependency-free Node app (Node ≥ 20.12). It runs a fast premarket scan (Alpaca, Massive/Polygon,
+Interactive Brokers via TWS/IB Gateway, or demo data — chosen independently of the executing broker),
 computes last-completed-1-minute-bar metrics, PM volume and RVOL, spread, PM VWAP distance and prior-PM-high
 breakout, and evaluates a 7-check entry gate. Only symbols that pass all 7 checks are ranked (by 1-minute
 volume acceleration, then tighter spread). The buy ticket (simulated broker, or Alpaca paper/live) unlocks
 only for qualified symbols, and the server re-validates the gate on fresh data before sending the order.
+Every data source reports its data quality; anything that is not real-time AND consolidated (delayed SIP,
+IEX-only, IBKR delayed or non-consolidated feeds) is view-only: nothing qualifies, buy tickets and auto exits
+are locked.
 
 ```
 server.js              HTTP server, API, order safety checks
 src/metrics.js         1-min bar / PM metrics (pure)
 src/gate.js            7-check entry gate, ranking, universe filters (pure)
 src/scanner.js         data collection + evaluation
+src/quality.js         data-quality contract and the data lock (gate checks untouched)
 src/exits.js           auto stop/target exits for extended-hours entries
-src/providers/         demo.js (simulated), polygon.js (real data)
+src/providers/         index.js (registry), alpaca.js, polygon.js, ibkr.js, demo.js (simulated)
+src/ibkr/tws.js        TWS socket protocol (market data only; byte-checked vs IBKR's official client)
+src/reference.js       security type / exchange lookups (Massive free plan) + news fallback
 src/brokers/           demo.js (simulated fills), alpaca.js (paper / live)
 public/                UI (no build step)
 test/                  node --test

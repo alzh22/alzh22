@@ -96,6 +96,23 @@
     <form method="dialog" id="settingsForm">
       <h2>Settings</h2>
       <div class="grid2">
+        <label>Market data source
+          <select id="dataSourceSel">
+            <option value="alpaca">Alpaca</option>
+            <option value="polygon">Massive (Polygon)</option>
+            <option value="ibkr">Interactive Brokers (TWS / IB Gateway)</option>
+            <option value="demo">Demo (simulated)</option>
+          </select>
+        </label>
+        <label>Alpaca data feed
+          <select id="alpacaFeedSel">
+            <option value="auto">Auto — SIP if your plan has it, else IEX</option>
+            <option value="sip">SIP real-time (paid plan)</option>
+            <option value="iex">IEX real-time (partial)</option>
+            <option value="delayed_sip">SIP 15-min delayed — view only</option>
+          </select>
+        </label>
+        <p class="note" id="sourceNote">Orders always execute at your broker, independent of the data source. Buying unlocks only on real-time consolidated data.</p>
         <label>Min change %<input name="minChangePct" type="number" step="0.5" /></label>
         <label>Min price $<input name="minPrice" type="number" step="0.01" /></label>
         <label>Max price $<input name="maxPrice" type="number" step="0.01" /></label>

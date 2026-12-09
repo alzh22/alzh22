@@ -6,12 +6,13 @@ import { config } from './src/config.js';
 import { Store, HttpError, normSymbol } from './src/store.js';
 import { collect, evaluate } from './src/scanner.js';
 import { DemoProvider } from './src/providers/demo.js';
-import { PolygonProvider } from './src/providers/polygon.js';
+import { createProvider, DATA_SOURCES, SOURCE_IDS, ALPACA_FEEDS, sourceAvailability } from './src/providers/index.js';
+import { qualityOf } from './src/quality.js';
 import { DemoBroker } from './src/brokers/demo.js';
 import { AlpacaBroker } from './src/brokers/alpaca.js';
 import { ExitManager } from './src/exits.js';
 import { sessionOf } from './src/time.js';
-import { setupStatus, cleanSetup, writeEnv, testPolygon, testAlpaca } from './src/setup.js';
+import { setupStatus, cleanSetup, writeEnv, testPolygon, testAlpaca, testAlpacaData, testIbkr } from './src/setup.js';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 if (!LOOPBACK.has(config.host) && !config.password) {
@@ -20,8 +21,16 @@ if (!LOOPBACK.has(config.host) && !config.password) {
 }
 
 const store = new Store(config.dataDir);
-const provider =
-  config.dataProvider === 'polygon' ? new PolygonProvider({ apiKey: config.polygonKey, store }) : new DemoProvider();
+// Market data source (alpaca | polygon | ibkr | demo) — independent of the broker that executes orders.
+let provider;
+let providerError = null;
+try {
+  provider = createProvider(config.dataProvider, { config, store });
+} catch (e) {
+  providerError = e.message;
+  console.error(`Data source "${config.dataProvider}" unavailable (${e.message}) — using DEMO data.`);
+  provider = new DemoProvider();
+}
 const broker =
   config.broker === 'alpaca'
     ? new AlpacaBroker({ key: config.alpacaKey, secret: config.alpacaSecret, live: config.alpacaLive })
@@ -39,23 +48,76 @@ exits.start();
 let raw = null;
 let rawAt = 0;
 let inflight = null;
+let generation = 0; // bumps when the data source changes, so an old in-flight scan is discarded
 const MIN_SCAN_GAP = 1500;
 
 async function getRaw(force = false) {
   if (!force && raw && Date.now() - rawAt < MIN_SCAN_GAP) return raw;
   if (!inflight) {
-    inflight = collect({ provider, settings: store.getSettings() })
+    const gen = generation;
+    const p = collect({ provider, settings: store.getSettings() })
       .then((r) => {
-        raw = r;
-        rawAt = Date.now();
+        if (gen === generation) {
+          raw = r;
+          rawAt = Date.now();
+        }
         return r;
       })
-      .finally(() => (inflight = null));
+      .finally(() => {
+        if (inflight === p) inflight = null;
+      });
+    inflight = p;
   }
   return inflight;
 }
 
-const evaluated = (r) => evaluate(r, { store, settings: store.getSettings() });
+function evaluated(r) {
+  const e = evaluate(r, { store, settings: store.getSettings() });
+  const watching = exits.list().some((x) => x.status === 'watching');
+  if (watching && e.quality && !e.quality.decisionGrade) {
+    e.warnings.unshift('AUTO EXITS PAUSED — data is not real-time/consolidated. Manage open positions in your broker app.');
+  }
+  return e;
+}
+
+/** Switch the market-data source at runtime (keeps the broker, settings and keys). */
+function switchDataSource(id, feed) {
+  if (!SOURCE_IDS.has(id)) throw new HttpError(400, 'Unknown data source');
+  if (feed != null && !ALPACA_FEEDS.has(feed)) throw new HttpError(400, 'Unknown Alpaca feed');
+  const missing = sourceAvailability(id, config);
+  if (missing) throw new HttpError(409, missing);
+  const nextCfg = { ...config, dataProvider: id, alpacaDataFeed: feed ?? config.alpacaDataFeed };
+  const next = createProvider(id, { config: nextCfg, store });
+  if (next.isDemo && broker.live) throw new HttpError(409, 'Live trading with DEMO market data is not allowed.');
+  const old = provider;
+  provider = next;
+  exits.provider = next;
+  providerError = null;
+  generation++;
+  raw = null;
+  inflight = null;
+  try {
+    old.close?.();
+  } catch {
+    /* ignore */
+  }
+  Object.assign(config, { dataProvider: id, alpacaDataFeed: nextCfg.alpacaDataFeed });
+  writeEnv({ DATA_PROVIDER: id, ALPACA_DATA_FEED: nextCfg.alpacaDataFeed });
+  console.log(`[DATA] source → ${id}${id === 'alpaca' ? ` (feed ${nextCfg.alpacaDataFeed})` : ''}`);
+}
+
+function statusPayload() {
+  return {
+    provider: provider.name,
+    demoData: provider.isDemo,
+    providerError,
+    quality: qualityOf(provider),
+    alpacaFeed: config.alpacaDataFeed,
+    sources: DATA_SOURCES.map((s) => ({ ...s, unavailable: sourceAvailability(s.id, config) })),
+    broker: broker.name,
+    live: broker.live,
+  };
+}
 
 async function findRow(sym, fresh = false) {
   const r = await getRaw(fresh);
@@ -82,11 +144,13 @@ const routes = {
   'POST /api/setup/test': async (req, _url, body) => {
     localOnly(req);
     const e = cleanSetup(body);
-    const [polygon, alpaca] = await Promise.all([
+    const [polygon, alpaca, alpacaData, ibkr] = await Promise.all([
       testPolygon(e.POLYGON_API_KEY),
       testAlpaca(e.ALPACA_KEY_ID, e.ALPACA_SECRET_KEY),
+      testAlpacaData(e.ALPACA_KEY_ID, e.ALPACA_SECRET_KEY),
+      testIbkr(e.IBKR_HOST, Number(e.IBKR_PORT || 0), Number(e.IBKR_CLIENT_ID || 23) + 1),
     ]);
-    return { polygon, alpaca };
+    return { polygon, alpaca, alpacaData, ibkr };
   },
   'POST /api/setup/save': async (req, _url, body) => {
     localOnly(req);
@@ -96,12 +160,12 @@ const routes = {
     return { saved: true, restarting };
   },
 
-  'GET /api/status': async () => ({
-    provider: provider.name,
-    demoData: provider.isDemo,
-    broker: broker.name,
-    live: broker.live,
-  }),
+  'GET /api/status': async () => statusPayload(),
+
+  'POST /api/datasource': async (_req, _url, body) => {
+    switchDataSource(String(body.source || ''), body.feed == null ? null : String(body.feed));
+    return statusPayload();
+  },
 
   'GET /api/scan': async (_req, url) => evaluated(await getRaw(url.searchParams.get('force') === '1')),
 
@@ -171,6 +235,10 @@ const routes = {
     const r = await getRaw(true);
     const row = r.rows.find((x) => x.symbol === sym);
     const extended = r.session !== 'regular';
+    if (extended && !(body.limit > 0) && r.quality && !r.quality.decisionGrade) {
+      // An extended-hours sell needs a limit price; never derive it from delayed or partial data.
+      throw new HttpError(409, `Cannot price an extended-hours sell from ${r.quality.label} data — sell from your broker's app, or switch to a real-time data source.`);
+    }
     const limit = body.limit > 0 ? Number(body.limit) : (row?.bid ?? row?.price ?? null);
     return broker.closePosition(sym, limit, extended);
   },
@@ -191,6 +259,10 @@ function localOnly(req) {
 
 /** Build the buy ticket. Throws unless every gate check passes on fresh data. */
 async function orderTicket(sym, fresh = false) {
+  const dq = qualityOf(provider);
+  if (!dq.decisionGrade) {
+    throw new HttpError(409, `Buying is locked: market data is ${dq.label} (${dq.source}) — ${dq.reason}`);
+  }
   const { row, scan } = await findRow(sym, fresh);
   if (!row) throw new HttpError(404, `${sym} is not on the scanner right now`);
   if (!row.gate.qualified) throw new HttpError(409, `Entry gate not cleared: ${row.gate.statusText}`);
@@ -292,4 +364,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(config.port, config.host, () => {
   console.log(`Momentum scanner → http://${config.host}:${config.port}`);
   console.log(`  data: ${provider.name}${provider.isDemo ? ' (SIMULATED)' : ''} | broker: ${broker.name}${broker.live ? ' (LIVE MONEY)' : broker.name === 'alpaca' ? ' (paper)' : ' (simulated)'}`);
+  console.log('  data source and execution broker are independent — change the source in ⚙️ Settings');
 });
