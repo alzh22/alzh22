@@ -28,6 +28,13 @@ const INFO_CODES = new Set([2100, 2104, 2106, 2107, 2108, 2119, 2150, 2158, 2168
 const NOT_SUBSCRIBED = new Set([354, 2186, 10089, 10090, 10167, 10168, 10186, 10197]);
 const DELAYED_INSTEAD = new Set([2186, 10167]);
 const DELAYED_TICKS = new Set([tws.TICK.DELAYED_BID, tws.TICK.DELAYED_ASK, tws.TICK.DELAYED_LAST, tws.TICK.DELAYED_CLOSE]);
+// Data-farm status: TWS reports every farm on connect and on each change, e.g. "Market data farm connection is
+// broken:usfarm.nj" (seen live during a session drop) or "...inactive but should be available upon demand.usfarm".
+// Only the farms carrying US stock quotes (usfarm*) and bars (ushmds*) matter; while one is broken its data is frozen.
+const FARM_BROKEN = new Set([2103, 2105]);
+const FARM_OK = new Set([2104, 2106, 2107, 2108]);
+const US_STOCK_FARM = /\b(?:usfarm|ushmds)(?:\.\w+)?(?=\s*$)/;
+const US_STOCK_FARM_NAME = /^(?:usfarm|ushmds)(?:\.\w+)?$/;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const appSymbol = (ib) => ib.trim().replace(/ +/g, '.'); // "BRK B" → "BRK.B"
@@ -65,6 +72,7 @@ export class IbkrProvider {
     this.delayedSeen = false;
     this.notSubscribed = null;
     this.connectivityLost = false;
+    this.downFarms = new Set(); // US stock data farms TWS currently reports as broken
     this.lastScanError = null;
   }
 
@@ -97,6 +105,7 @@ export class IbkrProvider {
       this.port = port;
       this.lastConnectError = null;
       this.connectivityLost = false;
+      this.downFarms.clear();
       this.delayedSeen = false;
       this.notSubscribed = null;
       c.send(tws.reqMarketDataType(1)); // real-time only — never ask TWS for delayed data
@@ -120,6 +129,29 @@ export class IbkrProvider {
     this.quotes.clear();
     this.bars.clear();
     this.scan = null;
+  }
+
+  /** TWS dropped every market-data subscription (1101). Cancel what we hold (harmless if already gone) and forget it,
+   *  so the next scan subscribes afresh; the feed is re-verified ("verifying" until new real-time quotes arrive). */
+  resetSubscriptions() {
+    const send = (msg) => {
+      try {
+        this.client?.send(msg);
+      } catch {
+        /* disconnected meanwhile */
+      }
+    };
+    for (const q of this.quotes.values()) send(tws.cancelMktData(q.reqId));
+    for (const b of this.bars.values()) if (!b.error) send(tws.cancelHistoricalData(b.reqId));
+    if (this.scan && !this.scan.error) send(tws.cancelScannerSubscription(this.scan.reqId));
+    for (const rec of this.byReq.values()) if (rec.waiters) this.finish(rec, new Error('TWS dropped market data (1101) — re-requesting'));
+    this.byReq.clear();
+    this.quotes.clear();
+    this.bars.clear();
+    this.scan = null;
+    this.delayedSeen = false;
+    this.notSubscribed = null;
+    send(tws.reqMarketDataType(1));
   }
 
   close() {
@@ -189,13 +221,25 @@ export class IbkrProvider {
 
   onError(m, rec) {
     const code = m.code;
+    if (FARM_BROKEN.has(code) || FARM_OK.has(code)) {
+      const farm = US_STOCK_FARM.exec(m.message || '')?.[0];
+      if (farm && FARM_BROKEN.has(code)) this.downFarms.add(farm);
+      else if (farm) this.downFarms.delete(farm);
+      return;
+    }
     if (INFO_CODES.has(code) || code === 366) return;
     if (code === 1100 || code === 2110) {
       this.connectivityLost = true;
       return;
     }
     if (code === 1101 || code === 1102) {
+      // Back on the IBKR servers. Keep only the US stock farms the message still lists as "not connected".
       this.connectivityLost = false;
+      const notConnected = /not connected:\s*(.*)$/i.exec(m.message || '')?.[1] || '';
+      this.downFarms = new Set(notConnected.split(/[\s,;]+/).filter((f) => US_STOCK_FARM_NAME.test(f)));
+      // 1101 = "restored — data lost": TWS dropped every market-data subscription. Without re-requesting
+      // them the app would keep showing the last prices as if they were live.
+      if (code === 1101) this.resetSubscriptions();
       return;
     }
     if (NOT_SUBSCRIBED.has(code)) {
@@ -400,8 +444,10 @@ export class IbkrProvider {
       this.byReq.set(reqId, rec);
       const end = `${today.replaceAll('-', '')} 04:00:00 US/Eastern`; // up to today's premarket start
       const contract = this.contractFor(sym);
+      // +1 day: for stocks with overnight trading IBKR counts today's 20:00–04:00 overnight session as
+      // one of the "N D" days (seen live: "5 D" returned only 4 prior premarkets). Extra days are ignored below.
       await this.queueHist(() =>
-        this.client.send(tws.reqHistoricalData(reqId, contract, { endDateTime: end, duration: `${days} D`, barSize: '1 min', useRTH: 0, formatDate: 2 })),
+        this.client.send(tws.reqHistoricalData(reqId, contract, { endDateTime: end, duration: `${days + 1} D`, barSize: '1 min', useRTH: 0, formatDate: 2 })),
       );
       try {
         await this.wait(rec, HIST_WAIT_MS, `${sym} history`);
@@ -467,7 +513,15 @@ export class IbkrProvider {
   dataQuality() {
     const info = (reason) => ({ source: 'ibkr', feed: this.port ? `TWS port ${this.port}` : 'TWS / IB Gateway', reason });
     if (!this.client?.ready) return quality('unavailable', info(this.lastConnectError || 'Not connected to TWS / IB Gateway yet.'));
-    if (this.connectivityLost) return quality('unavailable', info('TWS lost its connection to the IBKR servers.'));
+    if (this.connectivityLost) {
+      return quality(
+        'unavailable',
+        info('TWS lost its connection to the IBKR servers — prices are frozen. If TWS shows "Existing session detected", another login with the same username (IBKR website or mobile app) took the session: click "Reconnect This Session" in TWS, or log in again.'),
+      );
+    }
+    if (this.downFarms.size) {
+      return quality('unavailable', info(`IBKR data farm disconnected (${[...this.downFarms].join(', ')}) — prices/bars are frozen until TWS reconnects it.`));
+    }
     if (this.delayedSeen) {
       return quality(
         'delayed',

@@ -188,6 +188,9 @@ function fakeTws({ mdType = 1, volumeRatio = 1, overnightBars = 0 } = {}) {
   const { pmStart } = sessionTimes(today);
   const BAR_VOL = 30_000;
   const BARS = 3;
+  const histReqs = []; // { end, barSize, duration } of every historical-data request
+  const seen = { mktData: 0, scanner: 0 };
+  const socks = new Set();
   const frame = (...f) => {
     const body = Buffer.from(`${f.join('\0')}\0`);
     const h = Buffer.alloc(4);
@@ -195,6 +198,7 @@ function fakeTws({ mdType = 1, volumeRatio = 1, overnightBars = 0 } = {}) {
     return Buffer.concat([h, body]);
   };
   const server = net.createServer((sock) => {
+    socks.add(sock);
     let buf = Buffer.alloc(0);
     let shook = false;
     sock.on('data', (d) => {
@@ -215,10 +219,12 @@ function fakeTws({ mdType = 1, volumeRatio = 1, overnightBars = 0 } = {}) {
         const id = Number(f[0]);
         if (id === 71) sock.write(Buffer.concat([frame('15', '1', 'DU0000001'), frame('9', '1', '1')]));
         if (id === 22) {
+          seen.scanner++;
           const reqId = f[1];
           sock.write(frame('20', '3', reqId, '1', '0', '4321', 'GAP', 'STK', '', '0', '', 'SMART', 'USD', 'GAP', 'NMS', 'NMS', '', '', '', ''));
         }
         if (id === 1) {
+          seen.mktData++;
           const reqId = f[2];
           const vol = String(BAR_VOL * (BARS + overnightBars) * volumeRatio);
           const out = [frame('58', '1', reqId, String(mdType))];
@@ -231,6 +237,7 @@ function fakeTws({ mdType = 1, volumeRatio = 1, overnightBars = 0 } = {}) {
         }
         if (id === 20) {
           const reqId = f[1];
+          histReqs.push({ end: f[15], barSize: f[16], duration: f[17] });
           const bars = [];
           const overnightStart = pmStart - 6 * 60 * MIN; // 22:00 ET the evening before (IBKR overnight session)
           for (let i = 0; i < overnightBars; i++) bars.push(String((overnightStart + i * MIN) / 1000), '11', '12', '11', '12', String(BAR_VOL), '11.5', '10');
@@ -241,7 +248,7 @@ function fakeTws({ mdType = 1, volumeRatio = 1, overnightBars = 0 } = {}) {
     });
     sock.on('error', () => {});
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port, pmStart })));
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port, pmStart, histReqs, seen, push: (...f) => socks.forEach((x) => x.write(frame(...f))) })));
 }
 
 async function ibkrRun(opts) {
@@ -282,6 +289,72 @@ test('IBKR: delayed data → delayed, locked', async () => {
   const { q } = await ibkrRun({ mdType: 3 });
   assert.equal(q.status, 'delayed', q.reason);
   assert.equal(q.decisionGrade, false);
+});
+
+test('IBKR: RVOL history asks for one extra day (IBKR counts today\'s overnight session as a day)', async () => {
+  const { server, port, histReqs } = await fakeTws({ mdType: 1 });
+  const p = new IbkrProvider({ host: '127.0.0.1', port, clientId: 5, store: {}, reference: null });
+  try {
+    await p.getHistPmVolumes('GAP', Date.now(), 5);
+    const r = histReqs.find((x) => x.end.endsWith('04:00:00 US/Eastern'));
+    assert.deepEqual([r?.duration, r?.barSize], ['6 D', '1 min']);
+  } finally {
+    p.close();
+    server.close();
+  }
+});
+
+const until = async (fn, ms = 2000) => {
+  for (const end = Date.now() + ms; !fn() && Date.now() < end; ) await new Promise((r) => setTimeout(r, 10));
+};
+
+test('IBKR: TWS drops and restores the server link with "data lost" (1101) → no frozen prices, everything re-requested', async () => {
+  const { server, port, pmStart, seen, push } = await fakeTws({ mdType: 1 });
+  const p = new IbkrProvider({ host: '127.0.0.1', port, clientId: 5, store: {}, reference: null });
+  const q = () => p.dataQuality().status;
+  try {
+    await p.getCandidates(Date.now(), S);
+    await p.getMinuteBars('GAP', pmStart, pmStart + 10 * MIN);
+    assert.equal(q(), 'ok');
+    push('4', '-1', '2110', 'Connectivity between Trader Workstation and server is broken. It will be restored automatically.', '');
+    await until(() => q() === 'unavailable');
+    assert.match(p.dataQuality().reason, /Existing session detected/);
+    push('4', '-1', '1101', 'Connectivity between IB and Trader Workstation has been restored - data lost.', '');
+    await until(() => q() !== 'unavailable');
+    assert.equal(q(), 'verifying'); // the old (frozen) quotes are gone, nothing is trusted yet
+    await p.getCandidates(Date.now(), S);
+    await p.getMinuteBars('GAP', pmStart, pmStart + 10 * MIN);
+    assert.deepEqual([seen.scanner, seen.mktData, q()], [2, 2, 'ok']); // scanner + quote re-requested, re-verified
+  } finally {
+    p.close();
+    server.close();
+  }
+});
+
+test('IBKR: a broken US stock data farm locks the data until TWS reports it back', async () => {
+  const { server, port, pmStart, push } = await fakeTws({ mdType: 1 });
+  const p = new IbkrProvider({ host: '127.0.0.1', port, clientId: 5, store: {}, reference: null });
+  const q = () => p.dataQuality();
+  try {
+    await p.getCandidates(Date.now(), S);
+    await p.getMinuteBars('GAP', pmStart, pmStart + 10 * MIN);
+    push('4', '-1', '2103', 'Market data farm connection is broken:cashfarm', ''); // FX farm: irrelevant
+    push('4', '-1', '2103', 'Market data farm connection is broken:usfarm.nj', '');
+    await until(() => q().status === 'unavailable');
+    assert.match(q().reason, /usfarm\.nj/);
+    assert.doesNotMatch(q().reason, /cashfarm/);
+    push('4', '-1', '2108', 'Market data farm connection is inactive but should be available upon demand.usfarm.nj', '');
+    await until(() => q().status === 'ok');
+    assert.equal(q().status, 'ok');
+    push('4', '-1', '2105', 'HMDS data farm connection is broken:ushmds', '');
+    await until(() => q().status === 'unavailable');
+    push('4', '-1', '1102', 'Connectivity between IB and Trader Workstation has been restored - data maintained. All data farms are connected: usfarm; ushmds.', '');
+    await until(() => q().status === 'ok');
+    assert.equal(q().status, 'ok');
+  } finally {
+    p.close();
+    server.close();
+  }
 });
 
 test('IBKR: TWS not running → unavailable with a clear message', async () => {
