@@ -86,6 +86,10 @@ function applyScan(scan) {
   state.firstScan = false;
 
   syncControls(scan.settings);
+  if (scan.quality && state.status) {
+    state.status.quality = scan.quality;
+    renderMode();
+  }
   $('#updatedAt').textContent = scan.timeET;
   const pill = $('#sessionPill');
   pill.textContent = scan.session.toUpperCase();
@@ -397,7 +401,7 @@ async function loadBroker() {
       </div>
       <h4 style="margin-top:14px">AUTO EXITS · ${b.autoExits ? '<span class="up">ON</span>' : '<span class="down">OFF</span> (enable in ⚙️)'}</h4>
       <div class="table-wrap"><table><thead><tr><th class="l">SYMBOL</th><th>STOP</th><th>TARGET</th><th>LAST</th><th>STATUS</th><th></th></tr></thead><tbody>
-        ${b.exits.length ? b.exits.map((x) => `<tr><td class="l"><b>${esc(x.symbol)}</b></td><td class="down">${fPx(x.stop)}</td><td class="up">${fPx(x.target)}</td><td>${fPx(x.last)}</td><td>${esc(x.status)}${x.error ? ` <span class="down" title="${esc(x.error)}">⚠</span>` : ''}</td><td><button class="btn sm" data-unexit="${esc(x.symbol)}">Remove</button></td></tr>`).join('') : '<tr><td colspan="6" class="muted">No premarket entries being watched</td></tr>'}
+        ${b.exits.length ? b.exits.map((x) => `<tr><td class="l"><b>${esc(x.symbol)}</b></td><td class="down">${fPx(x.stop)}</td><td class="up">${fPx(x.target)}</td><td>${fPx(x.last)}</td><td>${esc(x.status)}${x.error ? ` <span class="down" title="${esc(x.error)}">⚠</span>` : ''}${x.paused ? ` <span class="down" title="${esc(x.paused)}">⏸ DATA</span>` : ''}</td><td><button class="btn sm" data-unexit="${esc(x.symbol)}">Remove</button></td></tr>`).join('') : '<tr><td colspan="6" class="muted">No premarket entries being watched</td></tr>'}
       </tbody></table></div>`;
   } catch (e) {
     el.innerHTML = `<h4>BROKER</h4><p class="muted">Unavailable: ${esc(e.message)}</p>`;
@@ -464,6 +468,18 @@ $('#refreshBtn').addEventListener('click', () => refresh(true));
 $('#settingsBtn').addEventListener('click', () => {
   const s = state.scan?.settings;
   if (!s) return;
+  const st = state.status;
+  if (st) {
+    $('#dataSourceSel').value = st.provider;
+    $('#alpacaFeedSel').value = st.alpacaFeed || 'auto';
+    for (const o of $('#dataSourceSel').options) {
+      const src = st.sources?.find((x) => x.id === o.value);
+      o.disabled = !!src?.unavailable && o.value !== st.provider;
+      o.title = src?.unavailable || '';
+    }
+    const brokerTxt = st.broker === 'alpaca' ? (st.live ? 'Alpaca LIVE' : 'Alpaca PAPER') : 'the simulated broker';
+    $('#sourceNote').textContent = `Orders execute at ${brokerTxt}, independent of the data source. Current data: ${st.quality?.label || '—'} — buying unlocks only on real-time consolidated data.`;
+  }
   const f = $('#settingsForm');
   for (const el of f.elements) {
     if (!el.name) continue;
@@ -473,12 +489,24 @@ $('#settingsBtn').addEventListener('click', () => {
   $('#settingsDlg').showModal();
 });
 
-$('#settingsDlg').addEventListener('close', () => {
+$('#settingsDlg').addEventListener('close', async () => {
   if ($('#settingsDlg').returnValue !== 'save') return;
   const patch = {};
   for (const el of $('#settingsForm').elements) {
     if (!el.name) continue;
     patch[el.name] = el.type === 'checkbox' ? el.checked : Number(el.value);
+  }
+  const source = $('#dataSourceSel').value;
+  const feed = $('#alpacaFeedSel').value;
+  const st = state.status;
+  if (st && (source !== st.provider || (source === 'alpaca' && feed !== st.alpacaFeed))) {
+    try {
+      state.status = await api('/api/datasource', { source, feed });
+      state.news = {};
+      renderMode();
+    } catch (e) {
+      showError(`Data source not changed: ${e.message}`);
+    }
   }
   saveSettings(patch);
 });
@@ -509,19 +537,41 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- boot ----------
-(async function boot() {
+const SOURCE_NAME = { alpaca: 'ALPACA', polygon: 'MASSIVE', ibkr: 'IBKR', demo: 'DEMO' };
+
+function renderMode() {
+  const s = state.status;
+  if (!s) return;
+  const q = s.quality || {};
+  const badge = $('#modeBadge');
+  const brokerTxt = s.broker === 'alpaca' ? (s.live ? 'LIVE MONEY' : 'PAPER') : 'SIM BROKER';
+  const src = SOURCE_NAME[s.provider] || s.provider.toUpperCase();
+  badge.textContent = s.demoData
+    ? `DEMO DATA — NOT LIVE · ${brokerTxt}`
+    : q.decisionGrade
+      ? `LIVE DATA · ${src} · ${brokerTxt}`
+      : `${src} ${q.label || ''} — BUY LOCKED · ${brokerTxt}`;
+  badge.className = `mode-badge ${s.live ? 'live' : !s.demoData && !q.decisionGrade ? 'warn' : s.broker === 'alpaca' ? 'paper' : ''}`;
+  badge.title = q.reason || '';
+  $('#footLeft').textContent = s.demoData
+    ? 'DEMO · SIMULATED FIGURES · NOT MARKET DATA'
+    : `DATA: ${src}${q.feed ? ` · ${q.feed}` : ''} · ${q.label || ''}`;
+}
+
+async function loadStatus() {
   try {
-    const s = await api('/api/status');
-    state.status = s;
-    const badge = $('#modeBadge');
-    const brokerTxt = s.broker === 'alpaca' ? (s.live ? 'LIVE MONEY' : 'PAPER') : 'SIM BROKER';
-    badge.textContent = s.demoData ? `DEMO DATA — NOT LIVE · ${brokerTxt}` : `LIVE DATA · ${brokerTxt}`;
-    badge.className = `mode-badge ${s.live ? 'live' : s.broker === 'alpaca' ? 'paper' : ''}`;
-    $('#footLeft').textContent = s.demoData ? 'DEMO · SIMULATED FIGURES · NOT MARKET DATA' : `DATA: ${s.provider.toUpperCase()}`;
+    state.status = await api('/api/status');
+    renderMode();
+    if (state.status.providerError) showError(`Data source unavailable: ${state.status.providerError}`);
   } catch (e) {
     showError(e.message);
   }
+}
+
+(async function boot() {
+  await loadStatus();
   setRunning(true);
   loadBroker();
   setInterval(loadBroker, 10_000);
+  setInterval(loadStatus, 30_000);
 })();

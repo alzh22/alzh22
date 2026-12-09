@@ -29,6 +29,8 @@ h1 { margin: 0; font-size: clamp(16px, 2.2vw, 28px); letter-spacing: .06em; font
 .mode-badge::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
 .mode-badge.paper { background: #0f766e; }
 .mode-badge.live { background: var(--red); animation: pulse 1.4s infinite; }
+.mode-badge.warn { background: var(--amber); color: #2b1d00; }
+.mode-badge.warn::before { background: #2b1d00; }
 @keyframes pulse { 50% { opacity: .75; } }
 
 .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; padding: 14px 16px 6px; }
@@ -150,6 +152,8 @@ dialog menu { display: flex; justify-content: flex-end; gap: 10px; padding: 0; m
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid2 label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .grid2 input[type=number] { background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; padding: 7px 8px; font-size: 15px; }
+.grid2 select { background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; padding: 7px 8px; font-size: 14px; color: var(--text); }
+.grid2 .note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
 .grid2 .chk { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; font-size: 15px; }
 .kv dt { color: var(--muted); }

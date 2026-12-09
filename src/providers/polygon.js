@@ -1,7 +1,8 @@
 // Real market data from Polygon.io (massive.com). Real-time premarket data and NBBO quotes
 // require a plan with real-time stocks + quotes; on delayed plans the app will be ~15 min late.
-import { etDateStr, prevWeekdays, sessionTimes } from '../time.js';
+import { etDateStr, prevWeekdays, sessionTimes, sessionOf } from '../time.js';
 import { cumulativeVolume } from '../metrics.js';
+import { quality } from '../quality.js';
 
 const BASE = 'https://api.polygon.io';
 const EXCHANGES = { XNAS: 'nasdaq', XNYS: 'nyse', XASE: 'amex', ARCX: 'nyse', BATS: 'nasdaq' };
@@ -14,6 +15,9 @@ export class PolygonProvider {
     this.name = 'polygon';
     this.isDemo = false;
     this.histCache = new Map(); // `${sym}|${date}` -> Map(date -> bars)
+    this.lastError = null; // data-quality tracking (does not change any scan output)
+    this.newestAt = null;
+    this.hasQuotes = null;
   }
 
   now() {
@@ -36,8 +40,20 @@ export class PolygonProvider {
 
   /** Whole-market snapshot → candidate list. */
   async getCandidates() {
-    const j = await this.get('/v2/snapshot/locale/us/markets/stocks/tickers', { include_otc: false });
-    return (j.tickers || []).map((t) => {
+    let j;
+    try {
+      j = await this.get('/v2/snapshot/locale/us/markets/stocks/tickers', { include_otc: false });
+    } catch (e) {
+      this.lastError = /Polygon 403/.test(e.message)
+        ? 'Your Massive plan does not include real-time snapshots (403). Real-time stocks + quotes need the Advanced plan.'
+        : e.message;
+      throw e;
+    }
+    this.lastError = null;
+    const tickers = j.tickers || [];
+    this.newestAt = tickers.reduce((m, t) => Math.max(m, (t.updated || t.lastTrade?.t || 0) / 1e6), 0) || null;
+    this.hasQuotes = tickers.some((t) => t.lastQuote?.p > 0);
+    return tickers.map((t) => {
       const price = t.lastTrade?.p || t.min?.c || t.day?.c || null;
       const prevClose = t.prevDay?.c || null;
       return {
@@ -104,6 +120,19 @@ export class PolygonProvider {
     return [...byDate.entries()]
       .filter(([, bars]) => bars.length)
       .map(([d, bars]) => cumulativeVolume(bars, sessionTimes(d).pmStart, elapsed));
+  }
+
+  /** Real-time + quotes plans are decision-grade; delayed (15-min) or quote-less plans are not. */
+  dataQuality() {
+    const info = (reason) => ({ source: 'polygon', feed: 'Massive snapshot', reason });
+    if (this.lastError) return quality('unavailable', info(this.lastError));
+    if (this.newestAt == null) return quality('verifying', info('Waiting for the first Massive snapshot…'));
+    const lag = Date.now() - this.newestAt;
+    if (sessionOf(Date.now()) !== 'closed' && lag > 5 * 60_000) {
+      return quality('delayed', info(`Newest Massive data is ${Math.round(lag / 60_000)} min old — your plan is delayed (Starter/Developer). Real-time needs the Advanced plan.`));
+    }
+    if (this.hasQuotes === false) return quality('partial', info('Your Massive plan has no bid/ask quotes, so the spread cannot be measured.'));
+    return quality('ok', info('Real-time Massive snapshot with NBBO quotes.'));
   }
 
   async getNews(sym) {

@@ -14,6 +14,8 @@
     .step p, .step li { color: var(--muted); line-height: 1.7; }
     .step a { color: #9cc3ff; }
     label { display: block; margin-top: 12px; font-weight: 600; }
+    select { width: 100%; margin-top: 6px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 15px; }
+    .grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
     input { width: 100%; margin-top: 6px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px; padding: 10px 12px; font-family: var(--mono); direction: ltr; text-align: left; }
     .saved { color: var(--green); font-size: 12px; font-weight: 400; margin-inline-start: 8px; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
@@ -27,7 +29,7 @@
 <body>
   <div class="wrap">
     <h1>🔑 إعداد المفاتيح</h1>
-    <p class="note">المفاتيح تُحفظ على جهازك فقط (في ملف <code>.env</code>) ولا تُرسل لأي مكان غير Polygon وAlpaca. هذه الصفحة تعمل من جهازك فقط.
+    <p class="note">المفاتيح تُحفظ على جهازك فقط (في ملف <code>.env</code>) ولا تُرسل لأي مكان غير Polygon وAlpaca (وTWS على جهازك). هذه الصفحة تعمل من جهازك فقط.
       <a href="/">← رجوع للماسح</a></p>
 
     <div class="step">
@@ -50,6 +52,33 @@
       <label>Secret Key<input id="alpacaSecret" type="password" autocomplete="off" spellcheck="false" /></label>
     </div>
 
+    <div class="step">
+      <h2>3) مصدر بيانات السوق <span class="saved" id="srcSaved"></span></h2>
+      <p>مصدر البيانات منفصل عن وسيط التنفيذ: أوامر الشراء والبيع (اليدوية والآلية) تذهب دائماً إلى Alpaca Paper، والشراء لا يُفتح إلا ببيانات <b>لحظية ومجمّعة</b>. يمكنك تغيير المصدر لاحقاً من ⚙️ في الماسح.</p>
+      <label>المصدر
+        <select id="dataProvider">
+          <option value="alpaca">Alpaca</option>
+          <option value="polygon">Massive (Polygon)</option>
+          <option value="ibkr">Interactive Brokers (TWS / IB Gateway)</option>
+          <option value="demo">بيانات تجريبية</option>
+        </select>
+      </label>
+      <label>تغذية Alpaca
+        <select id="alpacaFeed">
+          <option value="auto">تلقائي — SIP إن كانت خطتك تسمح، وإلا IEX</option>
+          <option value="sip">SIP لحظي (خطة مدفوعة)</option>
+          <option value="iex">IEX لحظي (جزئي)</option>
+          <option value="delayed_sip">SIP متأخر 15 دقيقة — للعرض فقط</option>
+        </select>
+      </label>
+      <p class="note">IBKR: افتح TWS أو IB Gateway وسجّل الدخول، ثم من Global Configuration ← API ← Settings فعّل <b>Enable ActiveX and Socket Clients</b> (ويُنصح بـ Read-Only API). التطبيق يقرأ البيانات فقط ولا يرسل أوامر إلى IBKR. المنفذ 0 = تجربة 7497 و7496 و4002 و4001 تلقائياً.</p>
+      <div class="grid3">
+        <label>عنوان TWS<input id="ibkrHost" autocomplete="off" spellcheck="false" placeholder="127.0.0.1" /></label>
+        <label>المنفذ<input id="ibkrPort" autocomplete="off" spellcheck="false" placeholder="0" /></label>
+        <label>Client ID<input id="ibkrClientId" autocomplete="off" spellcheck="false" placeholder="23" /></label>
+      </div>
+    </div>
+
     <div class="row">
       <button class="btn" id="testBtn">🧪 اختبار الاتصال</button>
       <button class="btn primary" id="saveBtn">💾 حفظ وتشغيل</button>
@@ -61,7 +90,17 @@
   <script type="module">
     const $ = (s) => document.querySelector(s);
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    const body = () => ({ polygonKey: $('#polygonKey').value, alpacaKey: $('#alpacaKey').value, alpacaSecret: $('#alpacaSecret').value });
+    const body = () => ({
+      polygonKey: $('#polygonKey').value,
+      alpacaKey: $('#alpacaKey').value,
+      alpacaSecret: $('#alpacaSecret').value,
+      dataProvider: $('#dataProvider').value,
+      alpacaFeed: $('#alpacaFeed').value,
+      ibkrHost: $('#ibkrHost').value,
+      ibkrPort: $('#ibkrPort').value,
+      ibkrClientId: $('#ibkrClientId').value,
+    });
+    const SRC = { alpaca: 'Alpaca', polygon: 'Massive (Polygon)', ibkr: 'Interactive Brokers', demo: 'تجريبي' };
     async function api(path, data) {
       const res = await fetch(path, data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {});
       const j = await res.json().catch(() => ({}));
@@ -77,6 +116,12 @@
         launcher = s.launcher;
         $('#polySaved').textContent = s.polygonKey ? `محفوظ ${s.polygonKey}` : '';
         $('#alpSaved').textContent = s.alpacaKey ? `محفوظ ${s.alpacaKey}` : '';
+        $('#srcSaved').textContent = `الحالي: ${SRC[s.dataProvider] || s.dataProvider}`;
+        $('#dataProvider').value = s.dataProvider;
+        $('#alpacaFeed').value = s.alpacaFeed;
+        $('#ibkrHost').value = s.ibkrHost;
+        $('#ibkrPort').value = s.ibkrPort;
+        $('#ibkrClientId').value = s.ibkrClientId;
       } catch (e) {
         $('#out').innerHTML = `<div class="res bad">${esc(e.message)}</div>`;
       }
@@ -86,7 +131,8 @@
       $('#out').innerHTML = '<div class="res">⏳ جاري الاختبار…</div>';
       try {
         const r = await api('/api/setup/test', body());
-        $('#out').innerHTML = box(r.polygon, 'Polygon') + box(r.alpaca, 'Alpaca');
+        $('#out').innerHTML =
+          box(r.polygon, 'Massive (Polygon)') + box(r.alpaca, 'وسيط Alpaca') + box(r.alpacaData, 'بيانات Alpaca') + box(r.ibkr, 'IBKR');
       } catch (e) {
         $('#out').innerHTML = `<div class="res bad">${esc(e.message)}</div>`;
       }
