@@ -69,6 +69,39 @@ export class AlpacaBroker {
     }));
   }
 
+  /** Filled stock orders (bracket legs included), oldest first — read-only, for the reports page. */
+  async getFilledOrders({ after = Date.now() - 400 * 86_400_000 } = {}) {
+    const seen = new Set();
+    const out = [];
+    const take = (o) => {
+      if (!o || seen.has(o.id)) return;
+      seen.add(o.id);
+      const qty = Number(o.filled_qty);
+      const price = Number(o.filled_avg_price);
+      if (!(qty > 0) || !(price > 0) || (o.asset_class && o.asset_class !== 'us_equity')) return;
+      out.push({
+        id: o.id,
+        symbol: o.symbol,
+        side: o.side,
+        qty,
+        price,
+        at: Date.parse(o.filled_at || o.updated_at || o.submitted_at),
+        tag: String(o.client_order_id || '').startsWith('ms-') ? 'scanner' : 'manual',
+      });
+    };
+    let cursor = new Date(after).toISOString();
+    for (let page = 0; page < 40; page++) {
+      const os = await this.req('GET', `/v2/orders?status=all&limit=500&direction=asc&nested=true&after=${encodeURIComponent(cursor)}`);
+      for (const o of os) {
+        take(o);
+        for (const leg of o.legs || []) take(leg);
+      }
+      if (os.length < 500) break;
+      cursor = os[os.length - 1].submitted_at;
+    }
+    return out.sort((a, b) => a.at - b.at);
+  }
+
   async placeEntry({ symbol, qty, limit, stop, target, extended, clientId }) {
     const order = {
       symbol,

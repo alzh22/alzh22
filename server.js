@@ -13,6 +13,7 @@ import { AlpacaBroker } from './src/brokers/alpaca.js';
 import { ExitManager } from './src/exits.js';
 import { sessionOf } from './src/time.js';
 import { setupStatus, cleanSetup, writeEnv, testPolygon, testAlpaca, testAlpacaData, testIbkr } from './src/setup.js';
+import { ReportService } from './src/reports/service.js';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 if (!LOOPBACK.has(config.host) && !config.password) {
@@ -43,6 +44,7 @@ if (provider.isDemo && broker.live) {
 
 const exits = new ExitManager({ store, provider, broker, sessionOf });
 exits.start();
+const reports = new ReportService({ broker, dataDir: config.dataDir });
 
 // ---------- scan cache ----------
 let raw = null;
@@ -249,6 +251,14 @@ const routes = {
   },
 
   'POST /api/cancel': async (_req, _url, body) => broker.cancelOrder(String(body.id || '')),
+
+  // ---------- results & reports (read-only: nothing here places or changes orders) ----------
+  'GET /api/reports/meta': async () => reports.meta(),
+  'GET /api/reports': async (_req, url) => reports.report(Object.fromEntries(url.searchParams)),
+  'GET /api/reports/compare': async (_req, url) => reports.compare(Object.fromEntries(url.searchParams)),
+  'GET /api/backtests': async () => reports.listRuns(),
+  'POST /api/backtests': async (_req, _url, body) => reports.runBacktest(body),
+  'POST /api/backtests/delete': async (_req, _url, body) => reports.deleteRun(String(body.id || '')),
 };
 
 /** Key setup is only allowed from this computer, never over the network. */
@@ -352,7 +362,8 @@ const server = http.createServer(async (req, res) => {
     }
   }
   if (req.method !== 'GET') return send(res, 404, { error: 'Not found' });
-  const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+  const PAGES = { '/': 'index.html', '/reports': 'reports.html' };
+  const rel = PAGES[url.pathname] || decodeURIComponent(url.pathname).replace(/^\/+/, '');
   const file = path.resolve(config.publicDir, rel);
   if (!file.startsWith(config.publicDir + path.sep)) return send(res, 403, 'Forbidden', 'text/plain');
   fs.readFile(file, (err, data) => {

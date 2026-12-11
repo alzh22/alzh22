@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>النتائج والتقارير · Momentum Nova</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%233f9bff'/%3E%3Cstop offset='.55' stop-color='%237a5cff'/%3E%3Cstop offset='1' stop-color='%23c26bff'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f1e3ff'/%3E%3Cstop offset='1' stop-color='%23a8dcff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='%230b1430'/%3E%3Cpath d='M5.5 24.5 12 16.5 16.5 20.5 24.5 8.5' fill='none' stroke='url(%23g)' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M24.5 3Q25.7 7.3 30 8.5Q25.7 9.7 24.5 14Q23.3 9.7 19 8.5Q23.3 7.3 24.5 3Z' fill='url(%23s)'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="reports.css" />
+</head>
+<body>
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <defs>
+      <linearGradient id="gBrand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b05cff" /><stop offset=".55" stop-color="#7a5cff" /><stop offset="1" stop-color="#3f9bff" /></linearGradient>
+      <linearGradient id="gBrandIn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3c6ff" /><stop offset="1" stop-color="#8fd0ff" /></linearGradient>
+      <linearGradient id="gBrandUp" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3f9bff" /><stop offset=".55" stop-color="#7a5cff" /><stop offset="1" stop-color="#c26bff" /></linearGradient>
+      <radialGradient id="gDd" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ff6b7d" /><stop offset=".7" stop-color="#d8203f" /><stop offset="1" stop-color="#9b0f2a" /></radialGradient>
+    </defs>
+  </svg>
+
+  <div class="app" id="app">
+    <!-- ============ Sidebar (left of the screen, as in the design) ============ -->
+    <aside class="sidebar" id="sidebar" aria-label="القائمة الرئيسية">
+      <a class="brand" href="#/reports/summary" aria-label="Momentum Nova">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path d="M7 37 17.5 25 25 31 38.5 12" fill="none" stroke="url(#gBrandUp)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M38.5 4.5Q40.3 10.2 46 12Q40.3 13.8 38.5 19.5Q36.7 13.8 31 12Q36.7 10.2 38.5 4.5Z" fill="url(#gBrandIn)" /><circle cx="38.5" cy="12" r="2" fill="#fff" /></svg>
+        </span>
+        <span class="brand-text"><b>Momentum</b><small>NOVA</small></span>
+      </a>
+
+      <nav class="nav" id="nav">
+        <a href="#/home" data-route="home"><span>الرئيسية</span><svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7" /><path d="M5.5 9v10.5a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9" /></svg></a>
+        <a href="/" data-route="scanner"><span>ماسح الأسهم</span><svg viewBox="0 0 24 24"><path d="M4 8.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3" /><circle cx="12" cy="12" r="3.2" /></svg></a>
+        <a href="#/watchlist" data-route="watchlist"><span>قائمة المتابعة</span><svg viewBox="0 0 24 24"><path d="m12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z" /></svg></a>
+        <a href="#/charts" data-route="charts"><span>تحليل الرسوم</span><svg viewBox="0 0 24 24"><path d="m3 17.5 5.5-6 4 3.5 8-9" /><path d="M16 6h4.5v4.5" /></svg></a>
+        <a href="#/alerts" data-route="alerts" class="has-badge"><span>التنبيهات والإشعارات</span><span class="ico-wrap"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6.2 2.6 8 2.6 8H3.4S6 15.2 6 9" /><path d="M10.2 20.5a2 2 0 0 0 3.6 0" /></svg><i class="badge" data-notif-count hidden>0</i></span></a>
+        <hr />
+        <a href="#/strategies" data-route="strategies"><span>الاستراتيجيات</span><svg viewBox="0 0 24 24"><circle cx="6" cy="18.5" r="2.5" /><circle cx="18" cy="5.5" r="2.5" /><path d="M8.5 18.5H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5" /></svg></a>
+        <a href="#/reports/summary" data-route="reports" class="active"><span>النتائج والتقارير</span><svg viewBox="0 0 24 24"><rect x="3" y="13" width="3.6" height="7.5" rx=".8" /><rect x="8.4" y="9.5" width="3.6" height="11" rx=".8" /><rect x="13.8" y="6" width="3.6" height="14.5" rx=".8" /><rect x="19.2" y="3" width="2.2" height="17.5" rx=".8" /></svg></a>
+        <a href="#/paper" data-route="paper"><span>التداول التجريبي</span><svg viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="13.5" rx="2" /><path d="M8 21h8M12 17v4" /><path d="m6.5 12.5 3-3 2.5 2 5-5" /></svg></a>
+        <a href="#/risk" data-route="risk"><span>إدارة المخاطر</span><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.6c0 4.6 3.1 7.8 7.5 9.4 4.4-1.6 7.5-4.8 7.5-9.4V6z" /><path d="m8.8 12 2.2 2.2 4.3-4.4" /></svg></a>
+        <a href="/setup.html" data-route="settings"><span>الإعدادات</span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z" /></svg></a>
+        <hr />
+      </nav>
+
+      <section class="conn" id="conn" aria-label="الاتصال بالبيانات">
+        <header><b>الاتصال بالبيانات</b><span class="conn-state" id="connState"><i></i><span>…</span></span></header>
+        <div class="conn-sources" id="connSources">
+          <div class="src" data-src="ibkr" title="Interactive Brokers"><svg viewBox="0 0 24 24"><path d="M4 18 12 4l8 14z" fill="#d81f26" /><path d="M8.5 18 12 11.5 15.5 18z" fill="#fff" opacity=".9" /></svg><span>IBKR</span></div>
+          <div class="src" data-src="alpaca" title="Alpaca"><svg viewBox="0 0 24 24"><path d="M9 3.5c1.6 0 2.4 1.4 2.4 3v2.2h1.4V6.5c0-1.6.8-3 2.4-3l-.4 3.4c1.6 1 2.6 2.7 2.6 4.6v4.2c0 2.9-2.4 5.3-5.3 5.3h-.3c-2.9 0-5.3-2.4-5.3-5.3v-4.2c0-1.9 1-3.6 2.6-4.6z" fill="#fcd535" /><circle cx="10.4" cy="12" r="1" fill="#1d1d1d" /><circle cx="13.8" cy="12" r="1" fill="#1d1d1d" /></svg><span>Alpaca</span></div>
+          <div class="src" data-src="polygon" title="Massive (Polygon)"><svg viewBox="0 0 24 24"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z" fill="#6b4dff" /><path d="M12 7.2 16 9.5v5l-4 2.3-4-2.3v-5z" fill="#c9bdff" /></svg><span>Polygon</span></div>
+        </div>
+      </section>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- ============ Main ============ -->
+    <main class="main" id="main">
+      <div class="sky" aria-hidden="true"><svg id="stars" preserveAspectRatio="none"></svg></div>
+
+      <header class="topbar">
+        <div class="page-title">
+          <span class="title-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="6" y="38" width="9" height="20" rx="2" /><rect x="20" y="28" width="9" height="30" rx="2" /><rect x="34" y="18" width="9" height="40" rx="2" /><rect x="48" y="8" width="9" height="50" rx="2" /></svg></span>
+          <div class="title-text">
+            <h1 id="pageTitle">النتائج والتقارير</h1>
+            <p id="pageSub">تحليل الأداء، تقارير مفصلة، واختبارات تاريخية للاستراتيجيات</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn avatar" id="avatarBtn" aria-label="الملف الشخصي" aria-haspopup="menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8" /><path d="M4.8 20.2a7.4 7.4 0 0 1 14.4 0" /></svg></button>
+          <button class="icon-btn bell" id="bellBtn" aria-label="الإشعارات" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6.2 2.6 8 2.6 8H3.4S6 15.2 6 9" /><path d="M10.2 20.5a2 2 0 0 0 3.6 0" /></svg><i class="badge" data-notif-count hidden>0</i></button>
+          <button class="account" id="accountBtn" aria-haspopup="menu"><span class="acc-label">الحساب:</span><i class="dot" id="accDot"></i><b id="accName">…</b><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></button>
+          <button class="icon-btn menu-btn" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+        </div>
+
+        <div class="popover" id="notifPop" role="dialog" aria-label="الإشعارات" hidden></div>
+        <div class="popover menu" id="accountPop" role="menu" hidden></div>
+        <div class="popover menu" id="avatarPop" role="menu" hidden>
+          <a href="/" role="menuitem">ماسح الأسهم</a>
+          <a href="/setup.html" role="menuitem">إعداد المفاتيح ومصدر البيانات</a>
+        </div>
+      </header>
+
+      <!-- ===== Reports view ===== -->
+      <section class="view" id="view-reports">
+        <nav class="tabs" role="tablist" aria-label="أقسام النتائج والتقارير">
+          <button role="tab" data-tab="summary" class="tab"><svg viewBox="0 0 24 24"><rect x="3" y="13" width="3.6" height="7.5" rx=".8" /><rect x="8.4" y="9.5" width="3.6" height="11" rx=".8" /><rect x="13.8" y="6" width="3.6" height="14.5" rx=".8" /><rect x="19.2" y="3" width="2.2" height="17.5" rx=".8" /></svg><span>الملخص العام</span></button>
+          <button role="tab" data-tab="backtests" class="tab"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4" /><path d="M3.5 3.8v4.6h4.6" /><path d="M12 7.5v4.8l3.2 2" /></svg><span>الاختبارات التاريخية</span></button>
+          <button role="tab" data-tab="trades" class="tab"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12" /><path d="M3.5 6h1.5M3.5 12h1.5M3.5 18h1.5" /></svg><span>تقارير الصفقات</span></button>
+          <button role="tab" data-tab="analysis" class="tab"><svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8" /><path d="M15.5 7H21v5.5" /></svg><span>تحليل الأداء</span></button>
+          <button role="tab" data-tab="compare" class="tab"><svg viewBox="0 0 24 24"><path d="M12 3.5v17M6.5 20.5h11M4 7h16" /><path d="m6.5 7-3 6.5a3.2 3.2 0 0 0 6 0zM17.5 7l-3 6.5a3.2 3.2 0 0 0 6 0z" /></svg><span>مقارنة الاستراتيجيات</span></button>
+        </nav>
+
+        <form class="filters" id="filters" autocomplete="off">
+          <label class="field has-icon">
+            <span class="flabel">الفترة الزمنية</span>
+            <svg class="ficon" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" /></svg>
+            <select name="period" id="fPeriod"></select>
+          </label>
+          <label class="field">
+            <span class="flabel">الإطار الزمني</span>
+            <select name="tf" id="fTf"></select>
+          </label>
+          <label class="field">
+            <span class="flabel">الاستراتيجية</span>
+            <select name="strategy" id="fStrategy"></select>
+          </label>
+          <label class="field">
+            <span class="flabel">رمز السهم</span>
+            <select name="symbol" id="fSymbol"><option value="ALL">الكل</option></select>
+          </label>
+          <button type="button" class="run-btn" id="runBtn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg><span>تشغيل اختبار جديد</span></button>
+        </form>
+
+        <div class="notice" id="notice" hidden></div>
+
+        <!-- ---------- Summary ---------- -->
+        <div class="panel" data-panel="summary">
+          <section class="kpis">
+            <article class="kpi k-net">
+              <div class="kpi-text"><h3>صافي الربح</h3><p class="kpi-val" id="kNet">—</p><p class="kpi-sub" id="kNetSub">&nbsp;</p></div>
+              <svg class="kpi-icon" viewBox="0 0 48 48"><g fill="#0b2a28"><ellipse cx="30" cy="11" rx="12" ry="4.5" /><path d="M18 11v6.5c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5V11" /><path d="M18 17.5V24c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5v-6.5" /><path d="M18 24v6.5c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5V24" /><path d="M6 24.5v6.5c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5v-6.5" /><path d="M6 31v6.5c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5V31" /><ellipse cx="18" cy="24.5" rx="12" ry="4.5" /></g></svg>
+            </article>
+            <article class="kpi k-ret">
+              <div class="kpi-text"><h3>العائد الإجمالي</h3><p class="kpi-val" id="kRet">—</p><p class="kpi-sub">&nbsp;</p></div>
+              <svg class="kpi-icon" viewBox="0 0 48 48"><path d="M5 42h38" /><rect x="8" y="30" width="6" height="12" rx="1" /><rect x="17" y="24" width="6" height="18" rx="1" /><rect x="26" y="18" width="6" height="24" rx="1" /><rect x="35" y="12" width="6" height="30" rx="1" /><path d="m6 24 10-9 7 5 15-13" /><path d="M31 6.5h7.5V14" /></svg>
+            </article>
+            <article class="kpi k-win">
+              <div class="kpi-text"><h3>نسبة النجاح</h3><p class="kpi-val" id="kWin">—</p><p class="kpi-sub">&nbsp;</p></div>
+              <svg class="kpi-icon" viewBox="0 0 48 48"><circle cx="22" cy="26" r="16" /><circle cx="22" cy="26" r="10" /><circle cx="22" cy="26" r="4" /><path d="m22 26 16-16" /><path d="M33 10.5 38 5l1 4 4 1-5.5 5z" /></svg>
+            </article>
+            <article class="kpi k-dd">
+              <div class="kpi-text"><h3>أقصى تراجع <small>(Drawdown)</small></h3><p class="kpi-val" id="kDd">—</p><p class="kpi-sub" id="kDdSub">&nbsp;</p></div>
+              <svg class="kpi-icon dd" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="url(#gDd)" stroke="none" /><path d="M15 15 32.5 32.5" stroke="#ffd5db" /><path d="M33.5 20.5v13h-13" stroke="#ffd5db" /></svg>
+            </article>
+            <article class="kpi k-trades">
+              <div class="kpi-text"><h3>عدد الصفقات</h3><p class="kpi-val" id="kTrades">—</p><p class="kpi-sub" id="kTradesSub">&nbsp;</p></div>
+              <svg class="kpi-icon" viewBox="0 0 48 48"><path d="M2.5 16.5 9 13l6 1.5" /><path d="M45.5 16.5 39 13l-7.5.5-9 6.5a2.6 2.6 0 0 0 3.4 3.9l4.6-3.4 10.2 9.6" /><path d="m2.5 16.5 4.5 13.5 3 2" /><path d="M45.5 16.5 41 29.5l-1.2.6" /><path d="m10 32 3.4 3.3a2.3 2.3 0 0 0 3.3-3.2" /><path d="m13.7 29.5 4.8 4.7a2.3 2.3 0 0 0 3.3-3.2l-3.2-3.1" /><path d="m18.2 34.4 2.6 2.5a2.3 2.3 0 0 0 3.3-3.2l-1.8-1.8" /><path d="m21.6 37.6 1 .9a2.3 2.3 0 0 0 3.2-3.3" /><path d="M25.8 35.3 27 36.4a2.3 2.3 0 0 0 3.3-3.2l-6-5.8" /><path d="m30.3 33.2 1.1 1a2.3 2.3 0 0 0 3.3-3.2L28 24.8" /><path d="m34.7 31 .9.8a2.3 2.3 0 0 0 3.3-3.2l-6.4-6.2" /></svg>
+            </article>
+          </section>
+
+          <section class="row-mid">
+            <article class="card metrics">
+              <header class="card-h"><h2>مقاييس الأداء</h2><button class="info-btn" id="metricsInfo" aria-label="كيف تُحسب المقاييس" aria-describedby="metricsTip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.1" /></svg></button>
+                <div class="tip" id="metricsTip" role="tooltip">العائد والأداء الشهري نسبة من رأس المال الابتدائي (غير مركّب). أقصى تراجع = أكبر هبوط من قمة إلى قاع في رصيد الصفقات المغلقة. التقلب ومعامل شارب من العوائد اليومية لكل أيام التداول في الفترة، سنوي (√252)، بعائد خالٍ من المخاطر 0%. R:R = متوسط الربح ÷ متوسط الخسارة.</div>
+              </header>
+              <dl id="metricsList">
+                <div><dt>متوسط الربح لكل صفقة</dt><dd id="mAvgWin">—</dd></div>
+                <div><dt>متوسط الخسارة لكل صفقة</dt><dd id="mAvgLoss">—</dd></div>
+                <div><dt>نسبة العائد إلى المخاطرة <span dir="ltr">(R:R)</span></dt><dd id="mRr">—</dd></div>
+                <div><dt>معامل شارب <span dir="ltr">(Sharpe)</span></dt><dd id="mSharpe">—</dd></div>
+                <div><dt>التقلب <span dir="ltr">(Volatility)</span></dt><dd id="mVol">—</dd></div>
+              </dl>
+            </article>
+
+            <article class="card dist">
+              <header class="card-h"><h2>توزيع النتائج</h2></header>
+              <div class="dist-body">
+                <ul class="legend" id="distLegend"></ul>
+                <div class="donut" id="donut"></div>
+              </div>
+            </article>
+
+            <article class="card equity">
+              <header class="card-h">
+                <h2>منحنى الأداء التراكمي</h2>
+                <label class="mini-select"><select id="chartMode" aria-label="نوع المنحنى">
+                  <option value="return">تراكم العائد (%)</option>
+                  <option value="equity">رصيد الحساب ($)</option>
+                  <option value="dd">التراجع من القمة (%)</option>
+                </select></label>
+              </header>
+              <div class="chart" id="equityChart"></div>
+            </article>
+          </section>
+
+          <section class="row-bot">
+            <article class="card recent">
+              <header class="card-h"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 6.5H13M17 6.5h3.5M3.5 12H7M11 12h9.5M3.5 17.5H15M19 17.5h1.5" /><circle cx="15" cy="6.5" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="17.5" r="2" /></svg></span><h2>نتائج الصفقات الأخيرة</h2><a class="more" href="#/reports/trades">كل الصفقات</a></header>
+              <div class="table-box">
+                <table class="tbl" id="recentTable">
+                  <thead><tr><th>#</th><th class="sym">الرمز</th><th>الاتجاه</th><th>الدخول</th><th>الخروج</th><th>الكمية</th><th>الربح/الخسارة</th><th>العائد %</th><th>المدة</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card monthly">
+              <header class="card-h"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" /></svg></span><h2>أداء شهري</h2></header>
+              <div class="chart" id="monthlyChart"></div>
+            </article>
+          </section>
+        </div>
+
+        <!-- ---------- Backtests ---------- -->
+        <div class="panel" data-panel="backtests" hidden>
+          <article class="card">
+            <header class="card-h"><h2>الاختبارات المحفوظة</h2><span class="muted" id="runsCount"></span><button class="ghost-btn" data-action="new-run"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>اختبار جديد</button></header>
+            <p class="hint">كل اختبار يُحفظ بإعداداته ونتيجته. اضغط «عرض» لفتح ملخصه. اختبارات «عيّنة» مبنية على بيانات العرض وليست صفقات حقيقية.</p>
+            <div class="table-box scroll"><table class="tbl runs" id="runsTable">
+              <thead><tr><th class="name">الاختبار</th><th>المصدر</th><th>الفترة</th><th>الإطار</th><th>الرمز</th><th>الصفقات</th><th>النجاح</th><th>صافي الربح</th><th>العائد</th><th>أقصى تراجع</th><th>شارب</th><th>التاريخ</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </article>
+        </div>
+
+        <!-- ---------- Trade reports ---------- -->
+        <div class="panel" data-panel="trades" hidden>
+          <article class="card">
+            <header class="card-h wrap">
+              <h2>تقارير الصفقات</h2>
+              <div class="toolbar">
+                <input type="search" id="tSearch" placeholder="ابحث برمز السهم" aria-label="ابحث برمز السهم" />
+                <div class="seg" id="tOutcome" role="radiogroup" aria-label="النتيجة">
+                  <button type="button" data-v="all" class="on">الكل</button><button type="button" data-v="win">رابحة</button><button type="button" data-v="loss">خاسرة</button>
+                </div>
+                <button class="ghost-btn" id="csvBtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" /></svg>تصدير CSV</button>
+              </div>
+            </header>
+            <div class="chips" id="tChips"></div>
+            <div class="table-box scroll"><table class="tbl full" id="tradesTable">
+              <thead><tr>
+                <th data-sort="n">#</th><th data-sort="closedAt">التاريخ</th><th class="sym" data-sort="symbol">الرمز</th><th>الاتجاه</th><th data-sort="entry">الدخول</th><th data-sort="exit">الخروج</th><th data-sort="qty">الكمية</th><th data-sort="pnl">الربح/الخسارة</th><th data-sort="pct">العائد %</th><th data-sort="dur">المدة</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table></div>
+            <footer class="pager" id="tPager"></footer>
+          </article>
+        </div>
+
+        <!-- ---------- Performance analysis ---------- -->
+        <div class="panel" data-panel="analysis" hidden>
+          <section class="mini-kpis" id="aKpis"></section>
+          <section class="grid-2">
+            <article class="card"><header class="card-h"><h2>منحنى التراجع من القمة</h2></header><div class="chart" id="ddChart"></div></article>
+            <article class="card"><header class="card-h"><h2>توزيع عوائد الصفقات</h2></header><div class="chart" id="histChart"></div></article>
+          </section>
+          <section class="grid-3">
+            <article class="card"><header class="card-h"><h2>الأداء حسب السهم</h2></header><div class="bars-list" id="bySymbol"></div></article>
+            <article class="card"><header class="card-h"><h2>الأداء حسب ساعة الدخول <small>(نيويورك)</small></h2></header><div class="chart" id="byHour"></div></article>
+            <article class="card"><header class="card-h"><h2>الأداء حسب يوم الأسبوع</h2></header><div class="chart" id="byWeekday"></div></article>
+          </section>
+          <section class="grid-2">
+            <article class="card"><header class="card-h"><h2>أفضل الصفقات</h2></header><ol class="rank" id="bestTrades"></ol></article>
+            <article class="card"><header class="card-h"><h2>أسوأ الصفقات</h2></header><ol class="rank" id="worstTrades"></ol></article>
+          </section>
+        </div>
+
+        <!-- ---------- Strategy comparison ---------- -->
+        <div class="panel" data-panel="compare" hidden>
+          <article class="card">
+            <header class="card-h wrap"><h2>تراكم العائد لكل استراتيجية</h2><ul class="legend inline" id="cmpLegend"></ul></header>
+            <div class="chart tall" id="cmpChart"></div>
+          </article>
+          <article class="card">
+            <header class="card-h"><h2>جدول المقارنة</h2><span class="muted" id="cmpNote"></span></header>
+            <div class="table-box scroll"><table class="tbl cmp" id="cmpTable">
+              <thead><tr><th class="name">الاستراتيجية</th><th>الصفقات</th><th>نسبة النجاح</th><th>صافي الربح</th><th>العائد</th><th>أقصى تراجع</th><th>شارب</th><th>R:R</th><th>معامل الربح</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===== Sections of the platform that are not built yet ===== -->
+      <section class="view" id="view-soon" hidden>
+        <article class="card soon">
+          <span class="soon-icon" id="soonIcon" aria-hidden="true"></span>
+          <h2 id="soonTitle"></h2>
+          <p id="soonText"></p>
+          <div class="soon-links" id="soonLinks"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===== New test dialog ===== -->
+  <dialog id="runDlg" aria-labelledby="runTitle">
+    <form method="dialog" id="runForm">
+      <h2 id="runTitle">تشغيل اختبار جديد</h2>
+      <p class="hint" id="runHint"></p>
+      <div class="dlg-grid">
+        <label class="full">اسم الاختبار (اختياري)<input name="name" maxlength="60" placeholder="مثال: Momentum v2 بعد تعديل الوقف" /></label>
+        <label>مصدر البيانات<select name="source" id="rSource"><option value="sample">عيّنة العرض</option><option value="account">صفقات الحساب</option></select></label>
+        <label>الاستراتيجية<select name="strategy" id="rStrategy"></select></label>
+        <label>الإطار الزمني<select name="tf" id="rTf"></select></label>
+        <label>الفترة الزمنية<select name="period" id="rPeriod"></select></label>
+        <label>رمز السهم<input name="symbol" id="rSymbol" list="rSymbols" placeholder="الكل" dir="ltr" /><datalist id="rSymbols"></datalist></label>
+        <label>رأس المال الابتدائي ($)<input name="capital" id="rCapital" type="number" min="100" max="1000000000" step="100" dir="ltr" lang="en" inputmode="numeric" /></label>
+      </div>
+      <p class="dlg-err" id="runErr" hidden></p>
+      <menu>
+        <button value="cancel" class="ghost-btn" formnovalidate>إلغاء</button>
+        <button value="run" class="run-btn" id="runSubmit"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" /></svg><span>تشغيل</span></button>
+      </menu>
+    </form>
+  </dialog>
+
+  <div class="tooltip" id="chartTip" role="status" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script type="module" src="reports.js"></script>
+</body>
+</html>
