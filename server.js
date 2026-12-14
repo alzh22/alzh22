@@ -14,6 +14,7 @@ import { ExitManager } from './src/exits.js';
 import { sessionOf } from './src/time.js';
 import { setupStatus, cleanSetup, writeEnv, testPolygon, testAlpaca, testAlpacaData, testIbkr } from './src/setup.js';
 import { ReportService } from './src/reports/service.js';
+import { intradayBars } from './src/charts.js';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 if (!LOOPBACK.has(config.host) && !config.password) {
@@ -194,6 +195,18 @@ const routes = {
   },
 
   'GET /api/news': async (_req, url) => provider.getNews(normSymbol(url.searchParams.get('symbol'))),
+
+  // Read-only 1-minute bars for the «تحليل الرسوم» chart — only for symbols the scanner already fetched.
+  'GET /api/bars': async (_req, url) => {
+    const sym = normSymbol(url.searchParams.get('symbol'));
+    const r = raw || (await getRaw());
+    if (!r.rows.some((x) => x.symbol === sym)) throw new HttpError(404, `${sym} is not on the scanner right now`);
+    try {
+      return await intradayBars(provider, sym);
+    } catch (e) {
+      throw new HttpError(502, `Bars unavailable from ${provider.name}: ${e.message}`);
+    }
+  },
 
   'GET /api/broker': async () => {
     const priceOf = (sym) => {

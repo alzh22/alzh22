@@ -568,7 +568,21 @@ async function loadStatus() {
   }
 }
 
+// Link from Momentum Nova (/reports → «إدارة المخاطر» / «الاستراتيجيات»): /#settings opens ⚙️ once the first scan is in.
+function openSettingsFromLink() {
+  if (location.hash !== '#settings') return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const until = Date.now() + 15_000;
+  const t = setInterval(() => {
+    if (state.scan?.settings) {
+      clearInterval(t);
+      if (!$('#settingsDlg').open) $('#settingsBtn').click();
+    } else if (Date.now() > until) clearInterval(t);
+  }, 150);
+}
+
 (async function boot() {
+  openSettingsFromLink();
   await loadStatus();
   setRunning(true);
   loadBroker();

@@ -6,6 +6,7 @@
   <title>النتائج والتقارير · Momentum Nova</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%233f9bff'/%3E%3Cstop offset='.55' stop-color='%237a5cff'/%3E%3Cstop offset='1' stop-color='%23c26bff'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f1e3ff'/%3E%3Cstop offset='1' stop-color='%23a8dcff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='%230b1430'/%3E%3Cpath d='M5.5 24.5 12 16.5 16.5 20.5 24.5 8.5' fill='none' stroke='url(%23g)' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M24.5 3Q25.7 7.3 30 8.5Q25.7 9.7 24.5 14Q23.3 9.7 19 8.5Q23.3 7.3 24.5 3Z' fill='url(%23s)'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="reports.css" />
+  <link rel="stylesheet" href="sections.css" />
 </head>
 <body>
   <svg width="0" height="0" class="defs" aria-hidden="true">
@@ -261,15 +262,8 @@
         </div>
       </section>
 
-      <!-- ===== Sections of the platform that are not built yet ===== -->
-      <section class="view" id="view-soon" hidden>
-        <article class="card soon">
-          <span class="soon-icon" id="soonIcon" aria-hidden="true"></span>
-          <h2 id="soonTitle"></h2>
-          <p id="soonText"></p>
-          <div class="soon-links" id="soonLinks"></div>
-        </article>
-      </section>
+      <!-- ===== Sidebar sections (home, watchlist, charts, alerts, strategies, paper, risk) — rendered by sections.js ===== -->
+      <section class="view" id="view-section" hidden></section>
     </main>
   </div>
 
