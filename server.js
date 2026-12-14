@@ -44,7 +44,8 @@ if (provider.isDemo && broker.live) {
 
 const exits = new ExitManager({ store, provider, broker, sessionOf });
 exits.start();
-const reports = new ReportService({ broker, dataDir: config.dataDir });
+// Reports + historical backtests (read-only: a backtest never places, changes or cancels an order).
+const reports = new ReportService({ broker, dataDir: config.dataDir, store, config, getProvider: () => provider });
 
 // ---------- scan cache ----------
 let raw = null;
@@ -259,6 +260,8 @@ const routes = {
   'GET /api/backtests': async () => reports.listRuns(),
   'POST /api/backtests': async (_req, _url, body) => reports.runBacktest(body),
   'POST /api/backtests/delete': async (_req, _url, body) => reports.deleteRun(String(body.id || '')),
+  'GET /api/backtests/job': async () => ({ job: reports.jobStatus() }),
+  'POST /api/backtests/job/cancel': async () => ({ job: reports.cancelJob() }),
 };
 
 /** Key setup is only allowed from this computer, never over the network. */

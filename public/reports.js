@@ -16,7 +16,8 @@ const RED = '#ff4d63';
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const WEEKDAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const PERIOD_LABEL = { '1m': 'آخر شهر', '3m': 'آخر 3 أشهر', '6m': 'آخر 6 أشهر', '12m': 'آخر 12 شهرًا', ytd: 'منذ بداية السنة', all: 'كل الفترة' };
-const SOURCE_LABEL = { sample: 'عيّنة العرض', account: 'صفقات الحساب' };
+const SOURCE_LABEL = { sample: 'عيّنة العرض', account: 'صفقات الحساب', backtest: 'اختبار تاريخي' };
+const RUN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DATA_LABEL = { alpaca: 'Alpaca', polygon: 'Massive (Polygon)', ibkr: 'Interactive Brokers', demo: 'Demo' };
 const QUALITY_AR = { ok: 'لحظية', partial: 'جزئية', delayed: 'متأخرة', verifying: 'قيد التحقق', unavailable: 'غير متاحة', simulated: 'محاكاة' };
 const SUBTITLE = 'تحليل الأداء، تقارير مفصلة، واختبارات تاريخية للاستراتيجيات';
@@ -229,12 +230,12 @@ function fillSelect(sel, items, value) {
   sel.innerHTML = items.map((x) => `<option value="${esc(x.id)}">${esc(x.name ?? x.label)}</option>`).join('');
   if (value != null) sel.value = value;
 }
-const strategiesFor = (source) => (source === 'account' ? state.meta.accountStrategies : state.meta.strategies);
+const strategiesFor = (source) => (source === 'account' ? state.meta.accountStrategies : source === 'backtest' ? state.meta.backtestStrategies : state.meta.strategies);
 const tfLabel = (id) => state.meta.timeframes.find((t) => t.id === id)?.label || id;
 const strategyName = (source, id) => strategiesFor(source).find((s) => s.id === id)?.name || id;
 
 // ------------------------------------------------------------------ routing
-function query(p, keys = ['source', 'period', 'tf', 'strategy', 'symbol', 'capital']) {
+function query(p, keys = ['source', 'period', 'tf', 'strategy', 'symbol', 'capital', 'run']) {
   const u = new URLSearchParams();
   for (const k of keys) if (p[k] != null && p[k] !== '') u.set(k, p[k]);
   return u.toString();
@@ -242,7 +243,8 @@ function query(p, keys = ['source', 'period', 'tf', 'strategy', 'symbol', 'capit
 const hashFor = (tab, p) => `#/reports/${tab}?${query(p)}`;
 
 function defaults(source) {
-  return { source, period: '3m', tf: '5m', strategy: strategiesFor(source)[0].id, symbol: 'ALL', capital: '' };
+  const bt = source === 'backtest';
+  return { source, period: bt ? 'all' : '3m', tf: bt ? '1m' : '5m', strategy: strategiesFor(source)[0].id, symbol: 'ALL', capital: '' };
 }
 function readParams(q) {
   if (![...q.keys()].length && state.params) return { ...state.params };
@@ -259,6 +261,10 @@ function readParams(q) {
   if (sym === 'ALL' || SYMBOL_RE.test(sym)) p.symbol = sym;
   const cap = Number(q.get('capital'));
   if (q.get('capital') && cap >= 100 && cap <= 1e9) p.capital = String(cap);
+  if (p.source === 'backtest') {
+    p.tf = '1m';
+    if (RUN_RE.test(q.get('run') || '')) p.run = q.get('run');
+  }
   return p;
 }
 
@@ -304,6 +310,9 @@ function setTitle(title, subHtml) {
 function sourceChip() {
   if (state.params.source === 'sample') {
     return ' <span class="chip c-sample" title="صفقات توضيحية مولّدة لعرض التصميم — ليست صفقات حقيقية ولا محاكاة على أسعار السوق">عيّنة عرض · ليست صفقات حقيقية</span>';
+  }
+  if (state.params.source === 'backtest') {
+    return ' <span class="chip c-backtest" title="محاكاة لقواعد الماسح على أسعار تاريخية حقيقية — ليست صفقات منفّذة، ولا يُرسل أي أمر">اختبار تاريخي · محاكاة على بيانات حقيقية</span>';
   }
   return ` <span class="chip c-account">صفقات حسابك · ${esc(brokerLabel())}</span>`;
 }
@@ -368,8 +377,9 @@ function syncFilters(refillStrategies) {
   if (refillStrategies || !$('#fStrategy').options.length) fillSelect($('#fStrategy'), strategiesFor(p.source));
   $('#fPeriod').value = p.period;
   $('#fTf').value = p.tf;
-  $('#fTf').disabled = p.source === 'account';
-  $('#fTf').closest('.field').title = p.source === 'account' ? 'الإطار الزمني يخص استراتيجيات عيّنة العرض؛ صفقات الحساب تُقرأ كما نُفّذت' : '';
+  $('#fTf').disabled = p.source !== 'sample';
+  $('#fTf').closest('.field').title =
+    p.source === 'account' ? 'الإطار الزمني يخص استراتيجيات عيّنة العرض؛ صفقات الحساب تُقرأ كما نُفّذت' : p.source === 'backtest' ? 'الاختبار التاريخي يعمل على شموع الدقيقة الواحدة' : '';
   $('#fStrategy').value = p.strategy;
   fillSymbols();
 }
@@ -416,6 +426,7 @@ function setLoading(on) {
 function reportNotice() {
   const r = state.report;
   const p = state.params;
+  if (p.source === 'backtest') return notice(backtestNotice(r), 'info');
   if (p.source === 'account') {
     const b = brokerLabel();
     if (!r.summary.trades) {
@@ -433,6 +444,29 @@ function reportNotice() {
   notice('');
 }
 
+// Every backtest result says it is a simulation and shows its assumptions, data quality and the costs it charged.
+const FEED_AR = { ok: 'موحّدة من كل البورصات الأمريكية (SIP)', partial: 'جزئية: بورصة IEX وحدها — النتائج تقريبية' };
+function backtestNotice(r) {
+  const bt = r.backtest;
+  if (!bt?.id) return esc('لا يوجد اختبار تاريخي محفوظ بعد. اضغط «تشغيل اختبار جديد» واختر «اختبار تاريخي» لمحاكاة قواعد الماسح على أسعار تاريخية حقيقية.');
+  const q = bt.quality || {};
+  const ct = bt.costTotals || {};
+  const list = bt.assumptions || [];
+  const blocked = bt.diag?.shariaBlocked || [];
+  const sym = state.params.symbol;
+  let html = `<b>محاكاة على بيانات تاريخية حقيقية — ليست صفقات منفّذة.</b> «<bdi>${esc(bt.name)}</bdi>» من ${dateAr(bt.range.from)} إلى ${dateAr(bt.range.to)} · شموع الدقيقة · البيانات: ${esc(FEED_AR[q.status] || QUALITY_AR[q.status] || '—')}.`;
+  html += ` التكاليف في هذا العرض: عمولة <span class="num">${money(ct.commission || 0, 2)}</span> · سبريد <span class="num">${money(ct.spread || 0, 2)}</span> · انزلاق <span class="num">${money(ct.slippage || 0, 2)}</span>.`;
+  if (!r.summary.trades) html += ` لا توجد صفقات${sym !== 'ALL' ? ` للرمز ${esc(sym)}` : ''} في هذا العرض.`;
+  html += `<details><summary>الافتراضات (${num(list.length)})</summary><ul class="bt-list">${list.map((a) => `<li><b>${esc(a.k)}:</b> ${esc(a.v)}</li>`).join('')}</ul></details>`;
+  if (blocked.length) {
+    const rows = blocked
+      .map((b) => `<li><span class="num">${esc(b.symbol)}</span> · ${num(b.days.length)} يوم، أولها ${dateAr(b.days[0])}<span>${['halal', 'not'].map((s) => `<button type="button" data-halal="${s}" data-sym="${esc(b.symbol)}">${s === 'halal' ? 'متوافق' : 'غير متوافق'}</button>`).join('')}</span></li>`)
+      .join('');
+    html += `<details${r.summary.trades ? '' : ' open'}><summary>${num(blocked.length)} رمز اجتاز بقية الشروط ولم يُتداول لأنه غير مراجَع شرعيًا</summary>القاعدة المعتمدة: يُتداول فقط ما في قائمتك «متوافق». راجع كل رمز بنفسك؛ يُحفظ اختيارك في قائمتك الشرعية (نفس قائمة الماسح)، ثم أعد تشغيل الاختبار.<ul class="bt-list">${rows}</ul></details>`;
+  }
+  return html;
+}
+
 async function loadRuns() {
   try {
     state.runs = await api('/api/backtests');
@@ -445,7 +479,7 @@ async function loadRuns() {
 }
 
 async function loadCompare() {
-  const key = query(state.params, ['source', 'period', 'tf', 'symbol', 'capital']);
+  const key = query(state.params, ['source', 'period', 'tf', 'symbol', 'capital', 'run']);
   if (state.compare && state.compareKey === key) return renderCompare();
   const seq = ++state.cseq;
   state.compareKey = key;
@@ -620,12 +654,18 @@ function renderRuns() {
     .map((run) => {
       const s = run.summary;
       const p = run.params;
-      const tag = run.sample ? '<span class="tag t-sample">عيّنة</span>' : p.source === 'account' ? '<span class="tag t-account">حساب</span>' : '';
+      const tag = run.sample
+        ? '<span class="tag t-sample">عيّنة</span>'
+        : p.source === 'account'
+          ? '<span class="tag t-account">حساب</span>'
+          : p.source === 'backtest'
+            ? '<span class="tag t-backtest">محاكاة</span>'
+            : '';
       return `<tr data-id="${esc(run.id)}">
         <td class="name"><b><bdi>${esc(run.name)}</bdi></b> ${tag}</td>
         <td>${SOURCE_LABEL[p.source] || esc(p.source)}</td>
-        <td>${PERIOD_LABEL[p.period] || esc(p.period)}</td>
-        <td>${p.source === 'sample' ? esc(tfLabel(p.tf)) : '—'}</td>
+        <td>${run.backtest ? `${dateAr(run.backtest.from)} – ${dateAr(run.backtest.to)}` : PERIOD_LABEL[p.period] || esc(p.period)}</td>
+        <td>${p.source === 'account' ? '—' : esc(tfLabel(p.tf))}</td>
         <td>${p.symbol === 'ALL' ? 'الكل' : `<span class="num">${esc(p.symbol)}</span>`}</td>
         <td class="num">${num(s.trades)}</td>
         <td class="num">${pct(s.winRate, 1, false)}</td>
@@ -643,6 +683,7 @@ function renderRuns() {
 function paramsFromRun(run) {
   const p = run.params;
   const capital = p.capital == null || (p.source === 'sample' && p.capital === state.meta.sample.capital) ? '' : String(p.capital);
+  if (p.source === 'backtest') return { source: p.source, period: p.period, tf: '1m', strategy: p.strategy, symbol: p.symbol, capital: '', run: run.id };
   return { source: p.source, period: p.period, tf: p.tf, strategy: p.strategy, symbol: p.symbol, capital };
 }
 
@@ -1295,6 +1336,7 @@ function renderAccountPill() {
 function renderAccountPop() {
   const src = state.params?.source || 'sample';
   const can = !!state.meta?.broker?.canReadFills;
+  const hist = state.meta?.backtest || {};
   const b = brokerLabel();
   const opt = (id, title, sub, disabled = false) =>
     `<button type="button" class="opt${src === id ? ' on' : ''}" data-source="${id}" role="menuitemradio" aria-checked="${src === id}"${disabled ? ' disabled' : ''}><i class="radio"></i><span>${title}<small>${sub}</small></span></button>`;
@@ -1304,6 +1346,7 @@ function renderAccountPop() {
     <h4>مصدر بيانات التقارير</h4>
     ${opt('sample', 'عيّنة العرض', 'بيانات توضيحية تطابق التصميم — ليست صفقات حقيقية')}
     ${opt('account', `صفقات حسابي · ${esc(b)}`, can ? 'صفقاتك المنفّذة فعلًا — قراءة فقط' : 'غير متاح لهذا الوسيط', !can)}
+    ${opt('backtest', 'اختبار تاريخي · محاكاة', hist.available ? 'قواعد الماسح على أسعار تاريخية حقيقية — بلا أوامر' : esc(hist.reason || 'غير متاح'), !hist.available)}
     <hr />
     <a href="/setup.html" role="menuitem">إعداد المفاتيح ومصدر البيانات</a>`;
 }
@@ -1446,12 +1489,18 @@ function closeSidebar() {
 function fillDialog(source) {
   const p = state.params;
   fillSelect($('#rStrategy'), strategiesFor(source), source === p.source ? p.strategy : undefined);
-  $('#rTf').disabled = source === 'account';
+  const bt = source === 'backtest';
+  $('#rTf').disabled = source !== 'sample';
+  for (const id of ['#rTf', '#rPeriod', '#rSymbol']) $(id).closest('label').hidden = bt;
+  $('#btFields').hidden = !bt;
+  for (const el of $$('#btFields input, #btFields select')) el.disabled = !bt;
   $('#rCapital').placeholder = source === 'account' ? 'تلقائي من رصيد الحساب' : String(state.meta.sample.capital);
   $('#runHint').textContent =
     source === 'account'
       ? `يُحسب الاختبار من صفقاتك المنفّذة فعلًا في حساب ${brokerLabel()} (قراءة فقط) ويُحفظ في «الاختبارات التاريخية».`
-      : 'عيّنة العرض: صفقات توضيحية مولّدة لعرض التصميم، وليست محاكاة على أسعار السوق التاريخية. يُحفظ الاختبار في «الاختبارات التاريخية».';
+      : bt
+        ? 'محاكاة قواعد الماسح (شروط الدخول السبعة) على شموع الدقيقة التاريخية الحقيقية: كل قرار من الشموع المكتملة فقط، والتنفيذ على الشمعة التالية مع العمولة والانزلاق والسبريد. تُحاكى طريقتا الوقف معًا للمقارنة. لا يُرسل أي أمر.'
+        : 'عيّنة العرض: صفقات توضيحية مولّدة لعرض التصميم، وليست محاكاة على أسعار السوق التاريخية. يُحفظ الاختبار في «الاختبارات التاريخية».';
 }
 function openRunDialog() {
   const p = state.params;
@@ -1459,19 +1508,23 @@ function openRunDialog() {
   f.reset();
   $('#rSource').value = p.source;
   $('#rSource').querySelector('option[value="account"]').disabled = !state.meta.broker.canReadFills;
+  $('#rSource').querySelector('option[value="backtest"]').disabled = !state.meta.backtest?.available;
   fillDialog(p.source);
   $('#rTf').value = p.tf;
   $('#rPeriod').value = p.period;
   $('#rSymbol').value = p.symbol === 'ALL' ? '' : p.symbol;
   $('#rSymbols').innerHTML = (state.report?.symbols || []).map((s) => `<option value="${esc(s)}"></option>`).join('');
   $('#rCapital').value = p.capital || (p.source === 'sample' ? String(state.meta.sample.capital) : '');
+  fillBacktestFields();
   $('#runErr').hidden = true;
   $('#runDlg').showModal();
+  pollJob();
 }
 async function submitRun(e) {
   if (e.submitter?.value === 'cancel') return;
   e.preventDefault();
   const fd = new FormData($('#runForm'));
+  if (fd.get('source') === 'backtest') return submitBacktest(fd);
   const body = {
     name: String(fd.get('name') || '').trim(),
     source: fd.get('source'),
@@ -1502,6 +1555,99 @@ async function submitRun(e) {
   } finally {
     btn.disabled = false;
   }
+}
+
+// ---------- historical backtest jobs (a simulation: the server never sends an order for them)
+const BT_SETTINGS = ['market', 'minChangePct', 'minPmVol', 'minRvol', 'minPrice', 'maxPrice', 'maxSpreadPct', 'minRR', 'maxSymbols', 'riskPerTrade', 'maxPositionValue'];
+const BT_COSTS = ['commissionPerShare', 'minCommission', 'slippagePct', 'spreadPct', 'entryMinutes', 'maxEntries'];
+const BT_STAGE = { start: 'بدء الاختبار…', prepare: 'تجهيز البيانات: التغذية وأنواع الأسهم…', daily: 'تحميل الشموع اليومية لكل السوق…' };
+let jobTimer = 0;
+const shiftYmd = (ymd, n) => new Date(Date.parse(ymd) + n * 86_400_000).toISOString().slice(0, 10);
+
+// Defaults: the last four weeks of complete sessions, the scanner's current settings and the default costs.
+function fillBacktestFields() {
+  const m = state.meta.backtest;
+  if (!m?.lastDay) return;
+  const f = $('#runForm').elements;
+  for (const el of [f.from, f.to]) Object.assign(el, { min: m.firstDay, max: m.lastDay });
+  f.to.value = m.lastDay;
+  const from = shiftYmd(m.lastDay, -28);
+  f.from.value = from < m.firstDay ? m.firstDay : from;
+  for (const k of BT_SETTINGS) if (m.settings) f[`s_${k}`].value = m.settings[k] ?? '';
+  for (const k of BT_COSTS) f[`c_${k}`].value = m.costs?.[k] ?? '';
+}
+
+async function submitBacktest(fd) {
+  const err = $('#runErr');
+  const v = (k) => String(fd.get(k) ?? '').trim();
+  const body = { source: 'backtest', name: v('name'), strategy: v('strategy'), from: v('from'), to: v('to'), settings: {}, costs: {} };
+  for (const k of BT_SETTINGS) if (v(`s_${k}`) !== '') body.settings[k] = k === 'market' ? v(`s_${k}`) : Number(v(`s_${k}`));
+  for (const k of BT_COSTS) body.costs[k] = v(`c_${k}`) === '' ? null : Number(v(`c_${k}`));
+  if (v('capital')) body.capital = Number(v('capital'));
+  if (!body.from || !body.to) {
+    err.textContent = 'اختر تاريخ البداية وتاريخ النهاية.';
+    err.hidden = false;
+    return;
+  }
+  const btn = $('#runSubmit');
+  btn.disabled = true;
+  err.hidden = true;
+  try {
+    const { job } = await api('/api/backtests', { method: 'POST', body: JSON.stringify(body) });
+    state.jobWatch = job.id;
+    showJob(job);
+    jobTimer = setTimeout(pollJob, 1200);
+  } catch (x) {
+    err.textContent = x.message;
+    err.hidden = false;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function showJob(job) {
+  const running = job?.status === 'running';
+  $('#btProgress').hidden = !running;
+  if (!running) return;
+  const done = job.total ? Math.round((job.done / job.total) * 100) : 0;
+  $('#btBar').style.width = `${Math.max(3, done)}%`;
+  const where = job.stage === 'day' && job.day ? `يوم ${num(job.done + 1)} من ${num(job.total)} · ${dateAr(job.day)}` : BT_STAGE[job.stage] || 'جارٍ التشغيل…';
+  $('#btText').textContent = `${job.cancelling ? 'جارٍ الإيقاف… ' : ''}«${job.name}»: ${where} · ${num(job.calls)} طلب بيانات · ${num(Math.round(job.elapsedMs / 1000))} ث. يمكنك إغلاق النافذة؛ يستمر الاختبار ويُحفظ عند انتهائه. التشغيل الأول لفترة جديدة أبطأ لأنه يحفظ البيانات محليًا.`;
+  $('#btStop').disabled = !!job.cancelling;
+}
+
+async function pollJob() {
+  clearTimeout(jobTimer);
+  let job = null;
+  try {
+    ({ job } = await api('/api/backtests/job'));
+  } catch {
+    jobTimer = setTimeout(pollJob, 4000);
+    return;
+  }
+  showJob(job);
+  if (!job) return;
+  if (job.status === 'running') {
+    state.jobWatch = job.id;
+    jobTimer = setTimeout(pollJob, 1500);
+    return;
+  }
+  if (state.jobWatch !== job.id) return;
+  state.jobWatch = null;
+  const open = $('#runDlg').open;
+  if (job.status === 'done') {
+    loadRuns();
+    toast(`اكتمل «${job.name}» وحُفظ في الاختبارات التاريخية — ${num(job.run.backtest.trades)} صفقة محاكاة`);
+    if (open) {
+      $('#runDlg').close();
+      go('summary', paramsFromRun(job.run));
+    }
+    return;
+  }
+  const msg = job.status === 'cancelled' ? 'أُوقف الاختبار التاريخي ولم يُحفظ.' : `تعذّر إكمال الاختبار التاريخي: ${job.error}`;
+  if (!open) return toast(msg);
+  $('#runErr').textContent = msg;
+  $('#runErr').hidden = false;
 }
 
 // ------------------------------------------------------------------ events
@@ -1627,7 +1773,7 @@ function bindUi() {
     closePops();
     const source = b.dataset.source;
     if (source === state.params.source) return;
-    go(state.tab, { ...defaults(source), period: state.params.period, tf: state.params.tf });
+    go(state.tab, source === 'backtest' ? defaults(source) : { ...defaults(source), period: state.params.period, tf: state.params.tf });
   });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.popover, #bellBtn, #accountBtn, #avatarBtn')) closePops();
@@ -1658,6 +1804,30 @@ function bindUi() {
     if (v !== e.target.value) e.target.value = v;
   });
   $('#runForm').addEventListener('submit', submitRun);
+  $('#btStop').addEventListener('click', async () => {
+    $('#btStop').disabled = true;
+    try {
+      showJob((await api('/api/backtests/job/cancel', { method: 'POST', body: '{}' })).job);
+    } catch (x) {
+      toast(x.message);
+      $('#btStop').disabled = false;
+    }
+  });
+  // Sharia review from a backtest result: saved to the user's own list (the same list the scanner uses).
+  $('#notice').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-halal]');
+    if (!b) return;
+    const box = b.parentElement;
+    for (const x of box.querySelectorAll('button')) x.disabled = true;
+    try {
+      await api('/api/halal', { method: 'POST', body: JSON.stringify({ symbol: b.dataset.sym, status: b.dataset.halal }) });
+      box.textContent = b.dataset.halal === 'halal' ? ' — حُفظ: متوافق' : ' — حُفظ: غير متوافق';
+      toast(`حُفظ ${b.dataset.sym} في قائمتك الشرعية — أعد تشغيل الاختبار ليُحتسب`);
+    } catch (x) {
+      toast(x.message);
+      for (const y of box.querySelectorAll('button')) y.disabled = false;
+    }
+  });
 
   window.addEventListener('hashchange', route);
   let lastW = 0;

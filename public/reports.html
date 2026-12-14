@@ -280,12 +280,50 @@
       <p class="hint" id="runHint"></p>
       <div class="dlg-grid">
         <label class="full">اسم الاختبار (اختياري)<input name="name" maxlength="60" placeholder="مثال: Momentum v2 بعد تعديل الوقف" /></label>
-        <label>مصدر البيانات<select name="source" id="rSource"><option value="sample">عيّنة العرض</option><option value="account">صفقات الحساب</option></select></label>
+        <label>مصدر البيانات<select name="source" id="rSource"><option value="sample">عيّنة العرض</option><option value="account">صفقات الحساب</option><option value="backtest">اختبار تاريخي · بيانات حقيقية</option></select></label>
         <label>الاستراتيجية<select name="strategy" id="rStrategy"></select></label>
         <label>الإطار الزمني<select name="tf" id="rTf"></select></label>
         <label>الفترة الزمنية<select name="period" id="rPeriod"></select></label>
         <label>رمز السهم<input name="symbol" id="rSymbol" list="rSymbols" placeholder="الكل" dir="ltr" /><datalist id="rSymbols"></datalist></label>
         <label>رأس المال الابتدائي ($)<input name="capital" id="rCapital" type="number" min="100" max="1000000000" step="100" dir="ltr" lang="en" inputmode="numeric" /></label>
+      </div>
+      <div id="btFields" hidden>
+        <div class="dlg-grid">
+          <label>من تاريخ<input name="from" id="rFrom" type="date" dir="ltr" lang="en" /></label>
+          <label>إلى تاريخ<input name="to" id="rTo" type="date" dir="ltr" lang="en" /></label>
+        </div>
+        <details class="bt-set">
+          <summary>إعدادات الاستراتيجية وإدارة المخاطر <small>لهذا الاختبار فقط — إعدادات الماسح لا تتغيّر</small></summary>
+          <div class="dlg-grid">
+            <label>السوق<select name="s_market"><option value="all">الكل</option><option value="nasdaq">NASDAQ</option><option value="nyse">NYSE</option><option value="amex">AMEX</option></select></label>
+            <label>أدنى ارتفاع عن إغلاق الأمس (%)<input name="s_minChangePct" type="number" step="any" min="-100" max="10000" dir="ltr" lang="en" /></label>
+            <label>أدنى حجم قبل الافتتاح (سهم)<input name="s_minPmVol" type="number" step="any" min="0" dir="ltr" lang="en" /></label>
+            <label>أدنى حجم نسبي RVOL (×)<input name="s_minRvol" type="number" step="any" min="0" max="100" dir="ltr" lang="en" /></label>
+            <label>أدنى سعر ($)<input name="s_minPrice" type="number" step="any" min="0" dir="ltr" lang="en" /></label>
+            <label>أعلى سعر ($)<input name="s_maxPrice" type="number" step="any" min="0" dir="ltr" lang="en" /></label>
+            <label>أقصى سبريد (%)<input name="s_maxSpreadPct" type="number" step="any" min="0.01" max="20" dir="ltr" lang="en" /></label>
+            <label>أدنى عائد إلى مخاطرة (R)<input name="s_minRR" type="number" step="any" min="0.5" max="20" dir="ltr" lang="en" /></label>
+            <label>أقصى عدد رموز في كل مسح<input name="s_maxSymbols" type="number" step="1" min="1" max="100" dir="ltr" lang="en" /></label>
+            <label>المخاطرة لكل صفقة ($)<input name="s_riskPerTrade" type="number" step="any" min="1" dir="ltr" lang="en" /></label>
+            <label class="full">أقصى قيمة للمركز ($)<input name="s_maxPositionValue" type="number" step="any" min="1" dir="ltr" lang="en" /></label>
+          </div>
+        </details>
+        <details class="bt-set">
+          <summary>التكاليف والتنفيذ <small>العمولة والانزلاق والسبريد وتكرار الدخول</small></summary>
+          <div class="dlg-grid">
+            <label>عمولة لكل سهم ($)<input name="c_commissionPerShare" type="number" step="any" min="0" max="1" dir="ltr" lang="en" /></label>
+            <label>أدنى عمولة للأمر ($)<input name="c_minCommission" type="number" step="any" min="0" max="100" dir="ltr" lang="en" /></label>
+            <label>الانزلاق لكل تنفيذ سوقي (%)<input name="c_slippagePct" type="number" step="any" min="0" max="5" dir="ltr" lang="en" /></label>
+            <label>السبريد (%)<input name="c_spreadPct" type="number" step="any" min="0" max="10" placeholder="تلقائي من عروض الأسعار" dir="ltr" lang="en" /></label>
+            <label>صلاحية أمر الدخول (دقيقة)<input name="c_entryMinutes" type="number" step="1" min="1" max="60" dir="ltr" lang="en" /></label>
+            <label>أقصى عدد دخولات للسهم في اليوم<input name="c_maxEntries" type="number" step="1" min="1" max="50" dir="ltr" lang="en" /></label>
+          </div>
+        </details>
+      </div>
+      <div id="btProgress" class="bt-progress" hidden>
+        <div class="bt-bar"><i id="btBar"></i></div>
+        <p id="btText" role="status"></p>
+        <button type="button" class="ghost-btn danger" id="btStop">إيقاف الاختبار</button>
       </div>
       <p class="dlg-err" id="runErr" hidden></p>
       <menu>
