@@ -15,11 +15,14 @@ const ALLOWED = [
   'IBKR_HOST',
   'IBKR_PORT',
   'IBKR_CLIENT_ID',
+  'HOST',
+  'APP_PASSWORD',
 ];
 const KEY_RE = /^[A-Za-z0-9_\-./+=]{8,200}$/;
 const SOURCES = ['alpaca', 'polygon', 'ibkr', 'demo'];
 const FEEDS = ['auto', 'sip', 'iex', 'delayed_sip'];
 const HOST_RE = /^[A-Za-z0-9.:-]{1,100}$/;
+const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '::1'];
 
 export function readEnv(file = ENV_FILE) {
   const out = {};
@@ -66,6 +69,8 @@ export function setupStatus() {
     alpacaKey: mask(e.ALPACA_KEY_ID),
     alpacaSecret: mask(e.ALPACA_SECRET_KEY),
     live: e.ALPACA_LIVE === 'true',
+    phoneAccess: !!e.HOST && !LOCAL_HOSTS.includes(e.HOST),
+    appPasswordSet: !!e.APP_PASSWORD,
   };
 }
 
@@ -112,6 +117,22 @@ export function cleanSetup(body, saved = readEnv()) {
   };
   out.IBKR_PORT = int('ibkrPort', 'IBKR_PORT', 65535, '0');
   out.IBKR_CLIENT_ID = int('ibkrClientId', 'IBKR_CLIENT_ID', 2147483647, '23');
+
+  // Phone access (same Wi-Fi): the app listens on the network, and only ever behind a password.
+  if (typeof body.phoneAccess === 'boolean') {
+    if (body.phoneAccess) {
+      const pw = String(body.appPassword ?? '').trim();
+      if (pw && !KEY_RE.test(pw)) throw bad('كلمة مرور الجوال غير صحيحة (8 أحرف على الأقل، بدون مسافات)');
+      out.APP_PASSWORD = pw || saved.APP_PASSWORD || '';
+      if (!out.APP_PASSWORD) throw bad('اكتب كلمة مرور للوصول من الجوال (8 أحرف على الأقل)');
+      const savedHost = String(saved.HOST || '');
+      out.HOST = savedHost && !LOCAL_HOSTS.includes(savedHost) ? savedHost : '0.0.0.0';
+    } else if (saved.HOST && !LOCAL_HOSTS.includes(String(saved.HOST))) {
+      // Turning phone access off: back to this computer only, without the phone password.
+      out.HOST = '127.0.0.1';
+      out.APP_PASSWORD = '';
+    }
+  }
 
   for (const k of Object.keys(out)) if (!ALLOWED.includes(k)) delete out[k];
   return out;

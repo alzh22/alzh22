@@ -2,7 +2,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { config } from './src/config.js';
+import { isAuthorized, isPublicPath, isPageRequest, sessionCookie, safeEqual, LoginThrottle } from './src/auth.js';
 import { Store, HttpError, normSymbol } from './src/store.js';
 import { collect, evaluate } from './src/scanner.js';
 import { DemoProvider } from './src/providers/demo.js';
@@ -141,7 +143,7 @@ function sizePosition(plan, s) {
 const routes = {
   'GET /api/setup': async (req) => {
     localOnly(req);
-    return { ...setupStatus(), launcher: !!process.env.SCANNER_LAUNCHER };
+    return { ...setupStatus(), launcher: !!process.env.SCANNER_LAUNCHER, phone: { live: !LOOPBACK.has(config.host), urls: phoneUrls() } };
   },
   'POST /api/setup/test': async (req, _url, body) => {
     localOnly(req);
@@ -305,16 +307,42 @@ async function orderTicket(sym, fresh = false) {
 }
 
 // ---------- http plumbing ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' };
 
-function authorized(req) {
-  if (!config.password) return true;
-  const h = req.headers.authorization || '';
-  if (!h.startsWith('Basic ')) return false;
-  const pass = Buffer.from(h.slice(6), 'base64').toString().split(':').slice(1).join(':');
-  const a = Buffer.from(pass);
-  const b = Buffer.from(config.password);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+/** Addresses a phone on the same Wi-Fi can open (used when HOST is not loopback). */
+function phoneUrls() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) out.push(`http://${a.address}:${config.port}/reports`);
+  }
+  return out;
+}
+
+const loginThrottle = new LoginThrottle();
+/** POST /api/login: checks APP_PASSWORD and sets a session cookie, which also works in an app installed on a phone. */
+async function login(req, res) {
+  const ip = req.socket.remoteAddress || '';
+  if (loginThrottle.locked(ip)) return send(res, 429, { error: 'محاولات خاطئة كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى.' });
+  if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(res, 415, { error: 'JSON required' });
+  let body;
+  try {
+    body = await readBody(req);
+  } catch (e) {
+    return send(res, e.status || 400, { error: e.message });
+  }
+  if (!config.password) return send(res, 200, { ok: true });
+  if (!safeEqual(String(body?.password ?? ''), config.password)) {
+    loginThrottle.fail(ip);
+    return send(res, 401, { error: 'كلمة المرور غير صحيحة' });
+  }
+  loginThrottle.ok(ip);
+  res.writeHead(200, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Set-Cookie': sessionCookie(config.password),
+  });
+  res.end('{"ok":true}');
 }
 
 function readBody(req) {
@@ -341,11 +369,23 @@ function send(res, status, body, type = 'application/json') {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (!authorized(req)) {
-    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="scanner"' });
-    return res.end('Auth required');
-  }
   const url = new URL(req.url, 'http://x');
+  if (req.method === 'POST' && url.pathname === '/api/login') {
+    // Reachable before logging in, so it must never take the app down.
+    return login(req, res).catch((e) => {
+      console.error(e);
+      if (res.headersSent) res.destroy();
+      else send(res, 500, { error: 'Server error' });
+    });
+  }
+  if (!isPublicPath(url.pathname) && !isAuthorized(req.headers, config.password)) {
+    // Pages go to the login form (it also works inside an installed phone app); API calls get a plain 401.
+    if (isPageRequest(req.method, url.pathname)) {
+      res.writeHead(302, { Location: `/login?next=${encodeURIComponent(url.pathname + url.search)}`, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    return send(res, 401, { error: 'Auth required' });
+  }
   const handler = routes[`${req.method} ${url.pathname}`];
   if (handler) {
     try {
@@ -362,7 +402,11 @@ const server = http.createServer(async (req, res) => {
     }
   }
   if (req.method !== 'GET') return send(res, 404, { error: 'Not found' });
-  const PAGES = { '/': 'index.html', '/reports': 'reports.html' };
+  if (url.pathname === '/login' && (!config.password || isAuthorized(req.headers, config.password))) {
+    res.writeHead(302, { Location: '/reports' });
+    return res.end();
+  }
+  const PAGES = { '/': 'index.html', '/reports': 'reports.html', '/login': 'login.html' };
   const rel = PAGES[url.pathname] || decodeURIComponent(url.pathname).replace(/^\/+/, '');
   const file = path.resolve(config.publicDir, rel);
   if (!file.startsWith(config.publicDir + path.sep)) return send(res, 403, 'Forbidden', 'text/plain');
@@ -376,4 +420,5 @@ server.listen(config.port, config.host, () => {
   console.log(`Momentum scanner → http://${config.host}:${config.port}`);
   console.log(`  data: ${provider.name}${provider.isDemo ? ' (SIMULATED)' : ''} | broker: ${broker.name}${broker.live ? ' (LIVE MONEY)' : broker.name === 'alpaca' ? ' (paper)' : ' (simulated)'}`);
   console.log('  data source and execution broker are independent — change the source in ⚙️ Settings');
+  if (!LOOPBACK.has(config.host)) for (const u of phoneUrls()) console.log(`  phone (same Wi-Fi, password required): ${u}`);
 });

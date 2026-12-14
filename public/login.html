@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>تسجيل الدخول · Momentum Nova</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <meta name="theme-color" content="#040a19" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Momentum Nova" />
+  <style>
+    :root { color-scheme: dark; --font: system-ui, -apple-system, 'SF Arabic', 'Segoe UI', 'Noto Sans Arabic', Tahoma, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; font-family: var(--font); color: #e6ecfb;
+      background: radial-gradient(900px 500px at 50% -120px, #0b1d4a 0%, transparent 65%), #040a19;
+    }
+    .card {
+      width: min(420px, 100%); padding: 28px 24px 22px; border-radius: 18px; border: 1px solid #1b2c58;
+      background: linear-gradient(180deg, #0b1430, #070e24); box-shadow: 0 0 44px -20px #6b4dff;
+    }
+    .brand { direction: ltr; display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 18px; }
+    .brand img { width: 52px; height: 52px; border-radius: 13px; box-shadow: 0 0 22px -6px #6b4dff; }
+    .brand b { display: block; font: 800 24px/1 'Segoe UI', system-ui, sans-serif; }
+    .brand small {
+      display: block; margin-top: 5px; font: 800 16px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.3em;
+      background: linear-gradient(90deg, #c07bff, #8c6bff 60%, #6d8dff); -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; text-align: center; }
+    p { margin: 0; color: #9fb0d4; font-size: 14px; line-height: 1.7; text-align: center; }
+    label { display: block; margin: 18px 0 6px; font-weight: 700; font-size: 14px; }
+    input {
+      width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid #24386e; background: #050b1d; color: #fff;
+      font-size: 17px; direction: ltr; text-align: left;
+    }
+    input:focus { outline: 2px solid #7aa2ff; outline-offset: 1px; }
+    button {
+      width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 12px; font: 700 17px var(--font); color: #fff; cursor: pointer;
+      background: linear-gradient(90deg, #6d5cff, #8a5cff); box-shadow: 0 8px 24px -10px #8a5cff;
+    }
+    button:disabled { opacity: 0.6; cursor: progress; }
+    .err { min-height: 22px; margin-top: 10px; color: #ff8a98; font-size: 14px; text-align: center; }
+    .note { margin-top: 14px; font-size: 12.5px; color: #7f8fb6; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><img src="/icons/icon-192.png" alt="" /><span><b>Momentum</b><small>NOVA</small></span></div>
+    <h1>تسجيل الدخول</h1>
+    <p>اكتب كلمة مرور الوصول من الجوال التي حدّدتها في صفحة الإعداد على جهاز الكمبيوتر.</p>
+    <form id="form">
+      <label for="pw">كلمة المرور</label>
+      <input id="pw" name="password" type="password" autocomplete="current-password" required autofocus />
+      <button id="go" type="submit">دخول</button>
+      <div class="err" id="err" role="alert" aria-live="polite"></div>
+    </form>
+    <p class="note">تداول ورقي فقط. استخدمه على شبكة Wi‑Fi منزلية موثوقة، لا على شبكة عامة.</p>
+  </main>
+  <script type="module">
+    const form = document.getElementById('form');
+    const err = document.getElementById('err');
+    const go = document.getElementById('go');
+    const asked = new URLSearchParams(location.search).get('next') || '';
+    const next = /^\/(?![/\\])/.test(asked) && !asked.startsWith('/login') ? asked : '/reports';
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      go.disabled = true;
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: form.elements.password.value }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+        location.replace(next);
+      } catch (x) {
+        err.textContent = x.message;
+        go.disabled = false;
+        form.elements.password.select();
+      }
+    });
+  </script>
+</body>
+</html>

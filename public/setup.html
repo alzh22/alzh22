@@ -24,6 +24,10 @@
     .res.ok { border-color: var(--green); color: #b8f5cf; }
     .res.bad { border-color: var(--red); color: #ffb3b3; }
     .note { font-size: 13px; color: var(--muted); }
+    .check { display: flex; align-items: center; gap: 10px; }
+    .check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--blue); }
+    #appPassword::placeholder { font-family: system-ui, 'Segoe UI', Tahoma, sans-serif; }
+    .url { margin-top: 8px; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 8px; font-family: var(--mono); font-size: 16px; direction: ltr; text-align: left; user-select: all; word-break: break-all; }
   </style>
 </head>
 <body>
@@ -79,6 +83,17 @@
       </div>
     </div>
 
+    <div class="step">
+      <h2>4) الوصول من الجوال <span class="saved" id="phoneSaved"></span></h2>
+      <p>افتح التطبيق من جوالك على <b>نفس شبكة Wi‑Fi</b> وثبّته على الشاشة الرئيسية. الكمبيوتر هو الذي يشغّل التطبيق، فيجب أن يبقى شغّالاً.
+        كلمة المرور تُطلب مرة واحدة على كل جهاز (ومنها هذا الكمبيوتر) وتبقى 30 يوماً.</p>
+      <label class="check"><input type="checkbox" id="phoneAccess" /> السماح بالوصول من الجوال على شبكة Wi‑Fi المنزلية</label>
+      <label>كلمة مرور الوصول<input id="appPassword" type="password" autocomplete="new-password" spellcheck="false" placeholder="ثمانية أحرف على الأقل" /></label>
+      <p class="note">أحرف إنجليزية وأرقام والرموز <code>_ - . / + =</code> فقط، بدون مسافات. لا تفعّل هذا الخيار على شبكة Wi‑Fi عامة.
+        صفحة الإعداد هذه تبقى تعمل من هذا الكمبيوتر فقط.</p>
+      <div id="phoneUrls"></div>
+    </div>
+
     <div class="row">
       <button class="btn" id="testBtn">🧪 اختبار الاتصال</button>
       <button class="btn primary" id="saveBtn">💾 حفظ وتشغيل</button>
@@ -99,6 +114,8 @@
       ibkrHost: $('#ibkrHost').value,
       ibkrPort: $('#ibkrPort').value,
       ibkrClientId: $('#ibkrClientId').value,
+      phoneAccess: $('#phoneAccess').checked,
+      appPassword: $('#appPassword').value,
     });
     const SRC = { alpaca: 'Alpaca', polygon: 'Massive (Polygon)', ibkr: 'Interactive Brokers', demo: 'تجريبي' };
     async function api(path, data) {
@@ -122,6 +139,14 @@
         $('#ibkrHost').value = s.ibkrHost;
         $('#ibkrPort').value = s.ibkrPort;
         $('#ibkrClientId').value = s.ibkrClientId;
+        $('#phoneAccess').checked = s.phoneAccess;
+        $('#appPassword').placeholder = s.appPasswordSet ? 'محفوظة — اتركه فارغاً للإبقاء عليها' : 'ثمانية أحرف على الأقل';
+        const live = s.phone?.live;
+        $('#phoneSaved').textContent = live ? 'مفعّل' : s.phoneAccess ? 'محفوظ — يعمل بعد إعادة التشغيل' : '';
+        $('#phoneUrls').innerHTML = !live ? ''
+          : s.phone.urls.length
+            ? '<p class="note">افتح هذا العنوان في Safari على الآيفون أو Chrome على أندرويد، ثم أضفه إلى الشاشة الرئيسية:</p>' + s.phone.urls.map((u) => `<div class="url">${esc(u)}</div>`).join('')
+            : '<p class="note">هذا الكمبيوتر غير متصل بشبكة Wi‑Fi الآن.</p>';
       } catch (e) {
         $('#out').innerHTML = `<div class="res bad">${esc(e.message)}</div>`;
       }
@@ -144,13 +169,19 @@
         if (r.restarting) {
           $('#out').innerHTML = '<div class="res ok">✅ تم الحفظ. يُعاد تشغيل التطبيق بالمفاتيح الجديدة…</div>';
           const wait = async () => {
-            try { await api('/api/status'); location.href = '/'; } catch { setTimeout(wait, 1000); }
+            // With phone access on, the app now asks for the password, so a 401 also means it is back up.
+            try {
+              const r = await fetch('/api/status');
+              // Phone access just turned on: come back here (after signing in) to see the phone address.
+              if (r.ok || r.status === 401) return void (location.href = $('#phoneAccess').checked ? '/setup.html' : '/');
+            } catch { /* still restarting */ }
+            setTimeout(wait, 1000);
           };
           setTimeout(wait, 1500);
         } else {
           $('#out').innerHTML = '<div class="res ok">✅ تم الحفظ. أغلق نافذة التطبيق السوداء وشغّله من جديد لتفعيل المفاتيح.</div>';
         }
-        ['#polygonKey', '#alpacaKey', '#alpacaSecret'].forEach((s) => ($(s).value = ''));
+        ['#polygonKey', '#alpacaKey', '#alpacaSecret', '#appPassword'].forEach((s) => ($(s).value = ''));
         load();
       } catch (e) {
         $('#out').innerHTML = `<div class="res bad">${esc(e.message)}</div>`;
