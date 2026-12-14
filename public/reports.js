@@ -1,5 +1,7 @@
 // Results & Reports — «النتائج والتقارير» · Momentum Nova.
 // Read-only: this page reads reports and saved test runs. It never places, changes or cancels an order.
+// The other sidebar sections (home, watchlist, charts, alerts, strategies, paper, risk) live in sections.js.
+import { createSections } from './sections.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -23,44 +25,6 @@ const SUBTITLE = 'تحليل الأداء، تقارير مفصلة، واختب
 const CMP_COLORS = ['#2ee57c', '#59b2ff', '#a78bfa', '#ffb020', '#ff6b9a', '#34d3c9'];
 // Plain colored monograms (no company logos).
 const LOGO_BG = { NVDA: '#5c9a06', TSLA: '#cf2230', PLTR: '#2a303c', AMD: '#15181d', IONQ: '#4b2d9c', AAPL: '#3a4150', MSFT: '#1f6fc4', META: '#1d5fd1', AMZN: '#c77812', GOOGL: '#2f7de1' };
-
-const SECTIONS = {
-  home: {
-    title: 'الرئيسية',
-    text: 'ستجمع الصفحة الرئيسية ملخّص يومك: أقوى أسهم الزخم الآن، مراكزك المفتوحة، وآخر التنبيهات. إلى أن تكتمل، استخدم ماسح الأسهم أو النتائج والتقارير.',
-    links: [['/', 'افتح ماسح الأسهم'], ['#/reports/summary', 'النتائج والتقارير']],
-  },
-  watchlist: {
-    title: 'قائمة المتابعة',
-    text: 'متابعة الأسهم التي تختارها من الماسح بسعرها وحجمها لحظة بلحظة. هذا القسم قيد البناء؛ الأسهم المرشّحة تظهر الآن في ماسح الأسهم.',
-    links: [['/', 'افتح ماسح الأسهم']],
-  },
-  charts: {
-    title: 'تحليل الرسوم',
-    text: 'رسوم الشموع مع VWAP ومستويات ما قبل الافتتاح لكل سهم. هذا القسم قيد البناء.',
-    links: [['/', 'افتح ماسح الأسهم']],
-  },
-  alerts: {
-    title: 'التنبيهات والإشعارات',
-    text: 'سجل كامل للتنبيهات: إشارات الدخول، الخروج التلقائي، وتحذيرات جودة البيانات. هذا القسم قيد البناء؛ آخر الإشعارات تظهر الآن من زر الجرس في الأعلى.',
-    links: [['#/reports/summary', 'النتائج والتقارير']],
-  },
-  strategies: {
-    title: 'الاستراتيجيات',
-    text: 'عرض الاستراتيجيات ونسخها المحفوظة. شروط الدخول السبعة المعتمدة في الماسح لا تتغيّر من هنا. هذا القسم قيد البناء؛ يمكنك الآن مقارنة الاستراتيجيات من تبويب «مقارنة الاستراتيجيات».',
-    links: [['#/reports/compare', 'مقارنة الاستراتيجيات']],
-  },
-  paper: {
-    title: 'التداول التجريبي',
-    text: 'أوامر حساب Alpaca التجريبي (Paper) تُرسل الآن من ماسح الأسهم عبر تذكرة الشراء، مع الخروج التلقائي. صفحة مستقلة للأوامر والمراكز قيد البناء.',
-    links: [['/', 'افتح ماسح الأسهم']],
-  },
-  risk: {
-    title: 'إدارة المخاطر',
-    text: 'حدود المخاطرة لكل صفقة وأقصى قيمة للمركز مطبّقة الآن في الماسح عند حساب كمية الشراء. صفحة مستقلة لعرضها قيد البناء.',
-    links: [['/', 'افتح ماسح الأسهم']],
-  },
-};
 
 const state = {
   meta: null,
@@ -280,7 +244,7 @@ function route() {
   closePops();
   closeSidebar();
   hideTip();
-  if (parts[0] && parts[0] !== 'reports' && SECTIONS[parts[0]]) return showSoon(parts[0]);
+  if (parts[0] && parts[0] !== 'reports' && sections.has(parts[0])) return showSection(parts[0], new URLSearchParams(qs));
   const tab = TABS.includes(parts[1]) ? parts[1] : 'summary';
   const p = readParams(new URLSearchParams(qs));
   const canonical = hashFor(tab, p);
@@ -308,29 +272,20 @@ function sourceChip() {
   return ` <span class="chip c-account">صفقات حسابك · ${esc(brokerLabel())}</span>`;
 }
 
-function showSoon(id) {
-  const s = SECTIONS[id];
+function showSection(id, q) {
   state.view = id;
+  state.params ||= readParams(new URLSearchParams()); // the header's account menu links back to the reports with these
   $('#view-reports').hidden = true;
-  $('#view-soon').hidden = false;
+  $('#view-section').hidden = false;
   setActiveNav(id);
-  setTitle(s.title, 'هذا القسم قيد البناء');
-  $('#soonIcon').innerHTML = $(`#nav a[data-route="${id}"] svg`)?.outerHTML || '';
-  $('#soonTitle').textContent = s.title;
-  $('#soonText').textContent = s.text;
-  $('#soonLinks').innerHTML = s.links
-    .map(([href, label]) => {
-      const tab = href.startsWith('#/reports/') ? href.slice(10) : null;
-      const url = tab && state.params ? hashFor(tab, state.params) : href;
-      return `<a class="ghost-btn" href="${esc(url)}">${esc(label)}</a>`;
-    })
-    .join('');
+  sections.show(id, q);
 }
 
 function showReports(tab, p) {
   state.view = 'reports';
   $('#view-reports').hidden = false;
-  $('#view-soon').hidden = true;
+  $('#view-section').hidden = true;
+  sections.hide();
   setActiveNav('reports');
   const sourceChanged = p.source !== state.params?.source;
   state.params = p;
@@ -471,6 +426,7 @@ async function loadStatus() {
   }
   renderConn();
   renderAccountPill();
+  sections.onStatus(state.statusOk ? state.status : null);
   renderNotifs();
 }
 
@@ -1257,7 +1213,8 @@ function drawCompare() {
 }
 
 function redraw() {
-  if (state.view !== 'reports' || !state.report) return;
+  if (state.view !== 'reports') return sections.redraw();
+  if (!state.report) return;
   if (state.tab === 'summary') {
     lineChart($('#equityChart'), $('#chartMode').value);
     drawMonthly();
@@ -1347,6 +1304,8 @@ function notifList() {
       text: `${pct(m.pct)} · ${money(m.pnl, 2, true)} · ${tradesN(m.trades)} · نجاح ${pct(m.winRate, 1, false)}${state.params.source === 'sample' ? ' (عيّنة)' : ''}`,
     });
   }
+  // newest entries of the alerts log («التنبيهات والإشعارات»): scanner, orders/exits and data-quality events
+  out.push(...sections.recentAlerts(4));
   return out;
 }
 const seenSet = () => {
@@ -1371,7 +1330,8 @@ function renderNotifs() {
       ? list
           .map((n) => `<div class="notif${seen.has(n.id) ? '' : ' unread'}"><span class="n-ico ${n.kind}" aria-hidden="true">${icon[n.kind]}</span><div><b>${esc(n.title)}</b><p>${n.html ?? esc(n.text)}</p></div></div>`)
           .join('')
-      : '<p class="muted" style="padding:6px 10px">لا توجد إشعارات</p>');
+      : '<p class="muted" style="padding:6px 10px">لا توجد إشعارات</p>') +
+    '<a class="pop-more" href="#/alerts">كل التنبيهات والسجل</a>';
 }
 function markSeen() {
   const seen = seenSet();
@@ -1684,6 +1644,18 @@ function stars() {
   }
   $('#stars').innerHTML = h;
 }
+
+// ------------------------------------------------------------------ sidebar sections (sections.js)
+// They share this page's header (status, notifications, title) and helpers; they start polling on the first status.
+const sections = createSections({
+  $, $$, api, esc, num, money, pct, price, qtyFmt, cls, et, dateAr, logo, few, dur, nf, MINUS,
+  setTitle, toast, showTip, hideTip, closePops, brokerLabel, renderNotifs, markSeen,
+  notifList: () => notifList(),
+  meta: () => state.meta,
+  reportsHash: (tab, p = {}) => hashFor(tab, { ...(state.params || defaults('sample')), ...p }),
+  chart: { niceStep, glowFilter, vGrad, xLabel, spaced, textW },
+  DATA_LABEL, QUALITY_AR,
+});
 
 // ------------------------------------------------------------------ start
 async function init() {
