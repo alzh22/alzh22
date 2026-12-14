@@ -21,6 +21,13 @@ export const config = {
   alpacaKey: env.ALPACA_KEY_ID || '',
   alpacaSecret: env.ALPACA_SECRET_KEY || '',
   alpacaLive: env.ALPACA_LIVE === 'true',
+  // Data source is independent of the broker. Alpaca data feed: auto | sip | iex | delayed_sip
+  alpacaDataFeed: (env.ALPACA_DATA_FEED || 'auto').toLowerCase(),
+  // IBKR market data through TWS / IB Gateway. Port 0 = try 7497, 7496, 4002, 4001.
+  ibkrHost: env.IBKR_HOST || '127.0.0.1',
+  ibkrPort: Number(env.IBKR_PORT || 0),
+  ibkrClientId: Number(env.IBKR_CLIENT_ID || 23),
+  ibkrScanCode: env.IBKR_SCAN_CODE || 'TOP_PERC_GAIN',
   dataDir: path.resolve(ROOT, env.DATA_DIR || 'data'),
   publicDir: path.join(ROOT, 'public'),
 };

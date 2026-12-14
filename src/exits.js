@@ -1,5 +1,9 @@
 // Exit monitor for entries placed outside regular hours, where brokers reject bracket orders.
 // When enabled, it watches each tracked position and sends a sell when price hits stop or target.
+// Auto exits act only on real-time consolidated data: on delayed or partial data they pause (and say so)
+// instead of selling on a stale price.
+import { qualityOf } from './quality.js';
+
 const STOP_BUFFER = 0.005; // stop exit: limit 0.5% under the bid so it fills fast
 
 export class ExitManager {
@@ -49,7 +53,17 @@ export class ExitManager {
         if (ex.status !== 'watching') continue;
         const pos = await this.broker.getPosition(ex.symbol);
         if (!pos || !(pos.qty > 0)) continue; // entry not filled yet (or already closed)
+        const dq = qualityOf(this.provider);
+        if (!dq.decisionGrade) {
+          ex.paused = `Paused — data is ${dq.label}: ${dq.reason}`;
+          continue;
+        }
         const q = await this.provider.getQuote(ex.symbol);
+        if (q?.realtime === false) {
+          ex.paused = 'Paused — the quote is not real-time.';
+          continue;
+        }
+        delete ex.paused;
         const price = q?.price;
         if (!(price > 0)) continue;
         ex.last = price;

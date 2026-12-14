@@ -31,6 +31,13 @@ export class DemoBroker {
     return this.orders.slice(-20).reverse();
   }
 
+  /** Filled simulated orders, oldest first (for the reports page). */
+  async getFilledOrders() {
+    return this.orders
+      .filter((o) => o.status === 'filled')
+      .map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, qty: o.qty, price: o.fillPx ?? o.limit, at: Date.parse(o.at), tag: o.side === 'buy' ? 'scanner' : 'manual' }));
+  }
+
   async placeEntry({ symbol, qty, limit, stop, target, extended, ask }) {
     // Marketable limit fills at the ask (never above the limit); otherwise it rests unfilled.
     if (ask > 0 && ask > limit) {
@@ -55,6 +62,7 @@ export class DemoBroker {
       limit,
       stop,
       target,
+      fillPx,
       status: 'filled',
       at: new Date().toISOString(),
     };

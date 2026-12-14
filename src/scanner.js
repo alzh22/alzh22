@@ -1,6 +1,7 @@
 import { computeMetrics } from './metrics.js';
 import { evaluateGate, passesUniverse, splitAndRank } from './gate.js';
 import { etDateStr, etTimeStr, sessionOf, sessionTimes } from './time.js';
+import { lockOnData, qualityOf, qualityWarning } from './quality.js';
 
 async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
@@ -22,7 +23,7 @@ export async function collect({ provider, settings }) {
   const { pmStart, open } = sessionTimes(date);
   const warnings = [];
 
-  const all = await provider.getCandidates(now);
+  const all = await provider.getCandidates(now, settings);
   const cands = all
     .filter(
       (c) =>
@@ -59,7 +60,9 @@ export async function collect({ provider, settings }) {
     }
   });
 
-  return { now, date, session: sessionOf(now), rows: rows.filter(Boolean), scanned: all.length, warnings };
+  // What the data really is (real-time / partial / delayed) — decides whether anything may qualify.
+  const quality = qualityOf(provider);
+  return { now, date, session: sessionOf(now), rows: rows.filter(Boolean), scanned: all.length, warnings, quality };
 }
 
 /** Cheap: apply universe filters + entry gate with the user's current state. */
@@ -69,7 +72,9 @@ export function evaluate(raw, { store, settings }) {
     .map((r) => {
       const day = store.symbolDay(raw.date, r.symbol);
       const ctx = { settings, halal: store.getHalal(r.symbol), catalyst: day.catalyst, plan: day.plan };
-      return { ...r, halal: ctx.halal, catalyst: day.catalyst || null, plan: day.plan || null, gate: evaluateGate(r, ctx) };
+      // The 7 checks are unchanged; on non-real-time or partial data the result is locked (never qualified).
+      const gate = lockOnData(evaluateGate(r, ctx), raw.quality);
+      return { ...r, halal: ctx.halal, catalyst: day.catalyst || null, plan: day.plan || null, gate };
     });
   const { qualified, watchlist } = splitAndRank(rows);
   return {
@@ -78,7 +83,8 @@ export function evaluate(raw, { store, settings }) {
     timeET: etTimeStr(raw.now),
     session: raw.session,
     scanned: raw.scanned,
-    warnings: raw.warnings,
+    warnings: [qualityWarning(raw.quality), ...raw.warnings].filter(Boolean),
+    quality: raw.quality || null,
     settings,
     qualified,
     watchlist,
